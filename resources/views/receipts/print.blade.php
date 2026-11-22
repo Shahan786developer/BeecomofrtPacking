@@ -20,11 +20,11 @@
             width: 52mm;
             max-width: 52mm;
             margin: 0 auto;
-            padding: 3mm 2mm 5mm 2mm;
+            padding: 2mm 1.5mm 4mm 1.5mm;
             background: #ffffff;
             color: #000000;
-            font-family: 'Courier New', Courier, monospace, Arial, sans-serif;
-            font-size: 10px;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 9.5px;
             line-height: 1.25;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
@@ -82,10 +82,10 @@
 
         /* The 52mm Slip Paper Sheet */
         .thermal-slip {
-            width: 52mm;
-            max-width: 52mm;
+            width: 48mm;
+            max-width: 48mm;
             background: #ffffff;
-            padding: 2mm 1.5mm;
+            padding: 1mm;
             box-sizing: border-box;
             border: 1px dashed #cbd5e1;
         }
@@ -97,118 +97,56 @@
         .fw-black { font-weight: 900; }
         .text-uppercase { text-transform: uppercase; }
 
-        .brand-title {
-            font-size: 12.5px;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            line-height: 1.1;
+        .line-solid {
+            border: none;
+            border-top: 1px solid #000000;
+            margin: 3px 0;
         }
 
-        .brand-sub {
-            font-size: 8.5px;
-            line-height: 1.15;
-            margin-top: 1px;
-        }
-
-        .divider-dashed {
+        .line-dashed {
+            border: none;
             border-top: 1px dashed #000000;
-            margin: 2mm 0;
+            margin: 4px 0;
         }
 
-        .divider-double {
-            border-top: 1px double #000000;
-            border-bottom: 1px double #000000;
-            height: 2px;
-            margin: 2mm 0;
-        }
-
-        .slip-title {
-            font-size: 10.5px;
+        .title-cash-receipt {
+            font-size: 11.5px;
             font-weight: 900;
-            padding: 1px 0;
-            letter-spacing: 0.3px;
-        }
-
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 9px;
-            margin: 1mm 0;
-        }
-
-        .meta-table td {
-            padding: 1px 0;
-            vertical-align: top;
-        }
-
-        .meta-label {
-            font-weight: bold;
-            width: 42%;
-        }
-
-        .meta-val {
-            font-weight: normal;
-            width: 58%;
-            text-align: right;
-            word-break: break-word;
-        }
-
-        .amount-box {
-            border: 1px solid #000000;
-            padding: 2mm 1.5mm;
-            margin: 2mm 0;
             text-align: center;
-            background: #fafafa;
-        }
-
-        .amount-label {
-            font-size: 8.5px;
-            font-weight: bold;
             text-transform: uppercase;
             letter-spacing: 0.5px;
+            padding: 1px 0;
         }
 
-        .amount-val {
-            font-size: 14px;
+        .section-header {
+            font-size: 10px;
             font-weight: 900;
-            margin-top: 1px;
+            text-align: center;
+            text-transform: uppercase;
+            text-decoration: underline;
+            margin-bottom: 2px;
         }
 
-        .balance-row {
-            display: flex;
-            justify-content: space-between;
+        .meta-row {
             font-size: 9.5px;
             font-weight: bold;
-            padding: 1px 0;
-        }
-
-        .notes-box {
-            font-size: 8px;
-            line-height: 1.2;
-            padding: 1mm 0;
+            line-height: 1.25;
             word-break: break-word;
         }
 
-        .sig-section {
-            margin-top: 4mm;
+        .fin-row {
             display: flex;
             justify-content: space-between;
-            font-size: 8px;
+            align-items: center;
+            font-size: 10.5px;
+            font-weight: 900;
+            padding: 1.5px 0;
         }
 
-        .sig-box {
-            width: 46%;
-            text-align: center;
-            border-top: 1px solid #000000;
-            padding-top: 1mm;
-        }
-
-        .slip-footer {
-            margin-top: 3mm;
-            text-align: center;
-            font-size: 7.5px;
-            line-height: 1.2;
+        .fin-val {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 11px;
+            font-weight: 900;
         }
 
         /* PRINT STYLING */
@@ -216,7 +154,7 @@
             body {
                 background: #ffffff !important;
                 margin: 0 !important;
-                padding: 1.5mm 1mm !important;
+                padding: 1mm 1mm 2mm 1mm !important;
                 width: 52mm !important;
                 max-width: 52mm !important;
             }
@@ -232,6 +170,8 @@
                 border: none !important;
                 padding: 0 !important;
                 margin: 0 !important;
+                width: 48mm !important;
+                max-width: 48mm !important;
                 box-shadow: none !important;
             }
         }
@@ -242,9 +182,9 @@
     <!-- On-screen Toolbar -->
     <div class="no-print-bar">
         <div>
-            <strong>Bee Comfort — CRV 52mm Thermal POS Slip</strong>
+            <strong>Bee Comfort — 52mm Thermal Receipt Slip</strong>
             <span style="color: #94a3b8; margin-left: 8px;">
-                (Voucher: {{ $receipt->voucher_no }} • Rs. {{ number_format($receipt->amount, 2) }})
+                (Voucher #{{ $receipt->voucher_no }} • Rs. {{ number_format($receipt->amount, 2) }})
             </span>
         </div>
         <div>
@@ -253,117 +193,83 @@
         </div>
     </div>
 
+    @php
+        $logoPath = null;
+        if (!empty($company->logo) && file_exists(public_path($company->logo))) {
+            $logoPath = asset($company->logo);
+        } elseif (file_exists(public_path('uploads/logos/logo_1795192986.png'))) {
+            $logoPath = asset('uploads/logos/logo_1795192986.png');
+        }
+
+        $balance = (float) $receipt->customer->balance_due;
+        $received = (float) $receipt->amount;
+        $previous = $balance + $received;
+    @endphp
+
     <div class="screen-container">
         <div class="thermal-slip">
 
-            <!-- 1. Header & Brand -->
-            <div class="text-center">
-                <div class="brand-title">{{ $company->name ?? 'BEE COMFORT' }}</div>
-                @if(!empty($company->tagline))
-                    <div class="brand-sub">{{ $company->tagline }}</div>
+            <!-- 1. Header & Logo -->
+            <div class="text-center" style="margin-bottom: 3px;">
+                @if($logoPath)
+                    <img src="{{ $logoPath }}" alt="Logo" style="max-width: 130px; max-height: 42px; object-fit: contain; display: block; margin: 0 auto 2px auto;">
+                @else
+                    <div style="font-size: 13px; font-weight: 900; letter-spacing: 0.5px;">{{ $company->name ?? 'BEE COMFORT' }}</div>
                 @endif
-                @if(!empty($company->phone))
-                    <div class="brand-sub">Tel: {{ $company->phone }}</div>
-                @endif
-                @if(!empty($company->address))
-                    <div class="brand-sub">{{ $company->address }}</div>
-                @endif
+                <div style="font-size: 8px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase;">EXPORT QUALITY</div>
+                <div style="font-size: 7px; font-weight: 600; line-height: 1.15;">Complete Range of Feminine Inner Wear</div>
+                <div style="font-size: 7px; font-weight: 600; line-height: 1.15;">E-mail: {{ $company->email ?? 'beecomfortgarments@gmail.com' }}</div>
             </div>
 
-            <div class="divider-double"></div>
+            <!-- Divider -->
+            <hr class="line-solid">
 
-            <!-- 2. Slip Title & Voucher Meta -->
-            <div class="text-center">
-                <div class="slip-title">CASH RECEIPT VOUCHER</div>
-                <div style="font-size: 10px; font-weight: bold;"># {{ $receipt->voucher_no }}</div>
+            <!-- 2. CASH RECEIPT Title -->
+            <div class="title-cash-receipt">CASH RECEIPT</div>
+
+            <!-- Divider -->
+            <hr class="line-solid">
+
+            <!-- 3. Voucher & Date -->
+            <div class="meta-row">Voucher No: {{ $receipt->voucher_no }}</div>
+            <div class="meta-row">Date: {{ $receipt->payment_date->format('d-m-Y') }}</div>
+
+            <!-- Divider -->
+            <hr class="line-solid">
+
+            <!-- 4. Customer Details -->
+            <div class="section-header">CUSTOMER DETAILS</div>
+            <div class="meta-row">Name:{{ strtoupper($receipt->customer->name) }}</div>
+            <div class="meta-row">Mobile:{{ $receipt->customer->phone ?? '—' }}</div>
+            <div class="meta-row">Address:{{ strtoupper($receipt->customer->address ?: ($receipt->customer->city ?: '—')) }}</div>
+
+            <!-- Divider -->
+            <hr class="line-solid">
+
+            <!-- 5. Financial Breakdown -->
+            <div class="fin-row">
+                <span>PREVIOUS:</span>
+                <span class="fin-val">{{ number_format($previous, 2) }}</span>
+            </div>
+            <div class="fin-row">
+                <span>RECEIVED:</span>
+                <span class="fin-val">{{ number_format($received, 2) }}</span>
+            </div>
+            <div class="fin-row">
+                <span>BALANCE:</span>
+                <span class="fin-val">{{ number_format($balance, 2) }}</span>
             </div>
 
-            <div class="divider-dashed"></div>
+            <!-- Divider -->
+            <hr class="line-solid">
 
-            <!-- 3. Details Table -->
-            <table class="meta-table">
-                <tr>
-                    <td class="meta-label">Date:</td>
-                    <td class="meta-val">{{ $receipt->payment_date->format('d-M-Y') }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Time:</td>
-                    <td class="meta-val">{{ $receipt->created_at->format('h:i A') }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Received By:</td>
-                    <td class="meta-val">{{ $receipt->user->name ?? 'Admin' }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Customer:</td>
-                    <td class="meta-val fw-bold">{{ $receipt->customer->name }}</td>
-                </tr>
-                <tr>
-                    <td class="meta-label">Cust Code:</td>
-                    <td class="meta-val">{{ $receipt->customer->formatted_code }}</td>
-                </tr>
-                @if($receipt->customer->phone)
-                <tr>
-                    <td class="meta-label">Phone:</td>
-                    <td class="meta-val">{{ $receipt->customer->phone }}</td>
-                </tr>
-                @endif
-                @if($receipt->customer->city)
-                <tr>
-                    <td class="meta-label">City:</td>
-                    <td class="meta-val">{{ $receipt->customer->city }}</td>
-                </tr>
-                @endif
-                <tr>
-                    <td class="meta-label">Pay Method:</td>
-                    <td class="meta-val fw-bold text-uppercase">
-                        @if($receipt->payment_method === 'easypaisa')
-                            EasyPaisa
-                        @elseif($receipt->payment_method === 'jazzcash')
-                            JazzCash
-                        @else
-                            {{ str_replace('_', ' ', $receipt->payment_method) }}
-                        @endif
-                    </td>
-                </tr>
-            </table>
+            <!-- 6. Footer -->
+            <div class="text-center fw-bold" style="font-size: 10px; margin-top: 2px;">THANK YOU</div>
+            <div class="text-center" style="font-size: 8.5px; font-weight: 600;">Printed: {{ now()->format('d-m-Y H:i') }}</div>
 
-            <!-- 4. Amount Received Highlight Box -->
-            <div class="amount-box">
-                <div class="amount-label">Amount Received</div>
-                <div class="amount-val">Rs. {{ number_format($receipt->amount, 2) }}</div>
-            </div>
+            <hr class="line-dashed">
 
-            <!-- 5. Ledger Balance Info -->
-            <div class="balance-row">
-                <span>Customer Due:</span>
-                <span>Rs. {{ number_format($receipt->customer->balance_due, 2) }}</span>
-            </div>
-
-            @if($receipt->notes)
-            <div class="divider-dashed"></div>
-            <div class="notes-box">
-                <strong>Remarks:</strong> {{ $receipt->notes }}
-            </div>
-            @endif
-
-            <div class="divider-dashed"></div>
-
-            <!-- 6. Dual Signatures -->
-            <div class="sig-section">
-                <div class="sig-box">
-                    Cashier / User
-                </div>
-                <div class="sig-box">
-                    Customer Sig
-                </div>
-            </div>
-
-            <!-- 7. Footer -->
-            <div class="slip-footer">
-                Thank you for your business!<br>
-                *** System Generated POS Slip ***
-            </div>
+            <div class="text-center fw-bold" style="font-size: 9.5px;">Prepared By: {{ strtoupper($receipt->user->name ?? 'SUPER ADMIN') }}</div>
 
         </div>
     </div>

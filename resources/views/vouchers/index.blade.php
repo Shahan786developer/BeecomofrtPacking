@@ -68,12 +68,12 @@
                 </div>
 
                 <!-- Customer Filter -->
-                <div class="col-6 col-md-2">
-                    <select name="customer_id" class="form-select form-select-sm">
+                <div class="col-6 col-md-3">
+                    <select name="customer_id" class="form-select form-select-sm searchable-select" placeholder="All Accounts...">
                         <option value="">All Accounts...</option>
                         @foreach($customers as $c)
                             <option value="{{ $c->id }}" {{ request('customer_id') == $c->id ? 'selected' : '' }}>
-                                {{ $c->name }}
+                                {{ $c->search_dropdown_label }}
                             </option>
                         @endforeach
                     </select>

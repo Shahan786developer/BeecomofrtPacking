@@ -65,14 +65,20 @@ class ReturnController extends Controller
             $query->whereDate('return_date', '<=', $toDate);
         }
 
+        if ($customerId = $request->input('customer_id')) {
+            $query->where('customer_id', $customerId);
+            $countsQuery->where('customer_id', $customerId);
+        }
+
         $returns = $query->orderBy('id', 'desc')->paginate(15)->withQueryString();
 
         $beeComfortCount = (clone $countsQuery)->where('return_type', 'bee_comfort')->count();
         $chinaCount = (clone $countsQuery)->where('return_type', 'china')->count();
         $allCount = (clone $countsQuery)->count();
         $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
+        $customers = Customer::orderBy('name')->get();
 
-        return view('returns.index', compact('returns', 'returnType', 'beeComfortCount', 'chinaCount', 'allCount', 'users'));
+        return view('returns.index', compact('returns', 'returnType', 'beeComfortCount', 'chinaCount', 'allCount', 'users', 'customers'));
     }
 
     public function create(Request $request)

@@ -127,7 +127,7 @@ class CustomerSeederAndFieldsTest extends TestCase
 
         // 2. Real Singhar Garments should have code B001
         $singhar = Customer::where('code', 'B001')->firstOrFail();
-        $this->assertEquals('SINGHAR GARMENTS', $singhar->name);
+        $this->assertEquals('SINGHAR GARMENTS (B001)', $singhar->name);
         $this->assertEquals('PAPPU', $singhar->owner_name);
         $this->assertEquals('03016861786', $singhar->phone);
         $this->assertNull($singhar->credit_days); // Recovery default None

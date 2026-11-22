@@ -32,14 +32,8 @@ class CashReceiptController extends Controller
             }
         }
 
-        // Default to Today if no specific date range or search is supplied
         $todayStr = Carbon::today()->toDateString();
-        $hasCustomDate = $request->filled('from_date') || $request->filled('to_date');
-        $hasExplicitAll = $request->has('all_dates') && $request->all_dates == '1';
-
-        $isDefaultToday = !$hasCustomDate && !$hasExplicitAll;
-        $fromDate = $request->filled('from_date') ? $request->input('from_date') : ($isDefaultToday ? $todayStr : null);
-        $toDate = $request->filled('to_date') ? $request->input('to_date') : ($isDefaultToday ? $todayStr : null);
+        $yesterdayStr = Carbon::yesterday()->toDateString();
 
         if ($search = $request->input('search')) {
             $searchFilter = function ($q) use ($search) {
@@ -60,6 +54,22 @@ class CashReceiptController extends Controller
             $totalQuery->where('customer_id', $customerId);
         }
 
+        // Today's dedicated single-day metrics
+        $todayCollected = (float) (clone $totalQuery)->whereDate('payment_date', $todayStr)->sum('amount');
+        $todayVouchers = (int) (clone $totalQuery)->whereDate('payment_date', $todayStr)->count();
+
+        // Custom date filters (if explicitly provided or via quick_date)
+        if ($request->input('quick_date') === 'today') {
+            $fromDate = $todayStr;
+            $toDate = $todayStr;
+        } elseif ($request->input('quick_date') === 'yesterday') {
+            $fromDate = $yesterdayStr;
+            $toDate = $yesterdayStr;
+        } else {
+            $fromDate = $request->input('from_date');
+            $toDate = $request->input('to_date');
+        }
+
         if ($fromDate) {
             $query->whereDate('payment_date', '>=', $fromDate);
             $totalQuery->whereDate('payment_date', '>=', $fromDate);
@@ -75,7 +85,18 @@ class CashReceiptController extends Controller
         $customers = Customer::orderBy('name')->get();
         $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
 
-        return view('receipts.index', compact('receipts', 'totalCollected', 'customers', 'users', 'fromDate', 'toDate', 'isDefaultToday'));
+        return view('receipts.index', compact(
+            'receipts',
+            'totalCollected',
+            'todayCollected',
+            'todayVouchers',
+            'customers',
+            'users',
+            'fromDate',
+            'toDate',
+            'todayStr',
+            'yesterdayStr'
+        ));
     }
 
     public function create(Request $request)

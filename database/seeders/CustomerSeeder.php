@@ -78,13 +78,15 @@ class CustomerSeeder extends Seeder
                 continue;
             }
 
-            // Extract customer code and clean name e.g. "SINGHAR GARMENTS (B001)"
+            // Extract customer code e.g. "SINGHAR GARMENTS (B001)"
             $code = null;
-            $name = $rawName;
             if (preg_match('/^(.*?)\s*\(([A-Za-z0-9\s\-]+)\)$/', $rawName, $matches)) {
-                $name = trim($matches[1]);
                 $code = strtoupper(trim($matches[2]));
             }
+
+            // Keep customer code attached directly to Title/Name as requested
+            // (e.g. "NOMAN CENTER (B004)", "SINGHAR GARMENTS (B001)")
+            $name = preg_replace('/\s+/', ' ', trim($rawName));
 
             // Deduplicate if this code has already been processed (e.g. duplicate rows B247 & B249)
             if ($code && isset($seenCodes[$code])) {

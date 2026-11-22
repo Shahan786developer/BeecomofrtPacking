@@ -153,20 +153,19 @@ class CashReceiptAndCustomerBarcodeTest extends TestCase
             'payment_method' => 'cash',
         ]);
 
-        // 1. Default visit without query params: should only show today
+        // 1. Default visit without query params: shows all records so yesterday entries are not hidden, with Today metrics highlighted
         $response = $this->get(route('receipts.index'));
         $response->assertStatus(200);
         $response->assertSee('CRV-TODAY-01');
-        $response->assertDontSee('CRV-OLD-05');
-        $response->assertSee("Rs. 5,000.00");
-        $response->assertDontSee("Rs. 17,000.00"); // Combined amount must not be shown on today's view
+        $response->assertSee('CRV-OLD-05');
+        $response->assertSee("Rs. 5,000.00"); // Today's collected metric card
+        $response->assertSee("Rs. 17,000.00"); // All-time collection card
 
-        // 2. View all dates history
-        $responseAll = $this->get(route('receipts.index', ['all_dates' => 1]));
-        $responseAll->assertStatus(200);
-        $responseAll->assertSee('CRV-TODAY-01');
-        $responseAll->assertSee('CRV-OLD-05');
-        $responseAll->assertSee("Rs. 17,000.00");
+        // 2. Quick Filter: Today only
+        $responseToday = $this->get(route('receipts.index', ['quick_date' => 'today']));
+        $responseToday->assertStatus(200);
+        $responseToday->assertSee('CRV-TODAY-01');
+        $responseToday->assertDontSee('CRV-OLD-05');
 
         // 3. Filter by older date specifically
         $responseOld = $this->get(route('receipts.index', [
@@ -230,11 +229,13 @@ class CashReceiptAndCustomerBarcodeTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('52mm auto', false);
         $response->assertSee('CRV-52MM-999');
-        $response->assertSee('Al-Madina Fabrics');
-        $response->assertSee('B078');
-        $response->assertSee('EasyPaisa');
-        $response->assertSee('Rs. 7,500.00');
-        $response->assertSee('CASH RECEIPT VOUCHER');
-        $response->assertSee('Thank you for your business!');
+        $response->assertSee('AL-MADINA FABRICS');
+        $response->assertSee('CASH RECEIPT');
+        $response->assertSee('CUSTOMER DETAILS');
+        $response->assertSee('PREVIOUS:');
+        $response->assertSee('RECEIVED:');
+        $response->assertSee('BALANCE:');
+        $response->assertSee('THANK YOU');
+        $response->assertSee('E-mail:');
     }
 }

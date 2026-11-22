@@ -38,14 +38,19 @@ class Customer extends Model
 
     public function getDisplayWithCodeAttribute(): string
     {
+        if ($this->code && str_contains($this->name, "({$this->code})")) {
+            return $this->name;
+        }
         return "{$this->name} ({$this->formatted_code})";
     }
 
     public function getSearchDropdownLabelAttribute(): string
     {
-        $owner = $this->owner_name ? $this->owner_name : 'No Owner';
-        $city = $this->city ? $this->city : 'No City';
-        return "{$this->name} — Owner: {$owner} • City: {$city}";
+        $details = array_filter([$this->owner_name, $this->city]);
+        if (!empty($details)) {
+            return "{$this->name} — " . implode(' • ', $details);
+        }
+        return $this->name;
     }
 
     /**

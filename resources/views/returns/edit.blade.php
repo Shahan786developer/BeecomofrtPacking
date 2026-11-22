@@ -68,14 +68,21 @@
                             <label for="customer_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
                                 Customer Account <span class="text-danger">*</span>
                             </label>
-                            <button type="button" onclick="openNewCustomerModal()" class="btn btn-link btn-sm text-primary text-decoration-none p-0 fw-bold fs-7">
-                                <i class="bi bi-person-plus me-0.5"></i> + New Customer
-                            </button>
+                            <div class="d-flex align-items-center gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-customer-scanner" data-target="customer_id" title="Scan Customer Barcode with Camera">
+                                    <i class="bi bi-qr-code-scan me-1"></i> Scan
+                                </button>
+                                <button type="button" onclick="openNewCustomerModal()" class="btn btn-link btn-sm text-primary text-decoration-none p-0 fw-bold fs-7">
+                                    <i class="bi bi-person-plus me-0.5"></i> + New
+                                </button>
+                            </div>
                         </div>
                         <select name="customer_id" id="customer_id" required class="searchable-select form-select form-select-sm">
                             <option value="">Select Customer...</option>
                             @foreach($customers as $customer)
-                                <option value="{{ $customer->id }}" {{ (old('customer_id', $return->customer_id) == $customer->id) ? 'selected' : '' }}>
+                                <option value="{{ $customer->id }}" 
+                                    data-code="{{ $customer->formatted_code }}"
+                                    {{ (old('customer_id', $return->customer_id) == $customer->id) ? 'selected' : '' }}>
                                     {{ $customer->search_dropdown_label }}
                                 </option>
                             @endforeach
@@ -292,6 +299,8 @@
         </div>
     </div>
 </div>
+
+@include('components.customer-barcode-scanner')
 @endsection
 
 @push('scripts')
@@ -600,16 +609,18 @@
         .then(data => {
             if (data.customer) {
                 const cust = data.customer;
+                const details = [cust.owner_name, cust.city].filter(Boolean);
+                const custText = details.length ? `${cust.name} — ${details.join(' • ')}` : cust.name;
                 if (customerSelect && customerSelect.tomselect) {
                     customerSelect.tomselect.addOption({
                         value: cust.id,
-                        text: `${cust.name} — Owner: ${cust.owner_name || '—'} • City: ${cust.city || '—'}`
+                        text: custText
                     });
                     customerSelect.tomselect.setValue(cust.id);
                 } else if (customerSelect) {
                     const opt = document.createElement('option');
                     opt.value = cust.id;
-                    opt.textContent = `${cust.name} — Owner: ${cust.owner_name || '—'} • City: ${cust.city || '—'}`;
+                    opt.textContent = custText;
                     opt.selected = true;
                     customerSelect.appendChild(opt);
                 }

@@ -59,11 +59,11 @@
                         <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
                             Customer / Account Name
                         </label>
-                        <select name="customer_id" id="customer_id" class="form-select">
+                        <select name="customer_id" id="customer_id" class="form-select searchable-select" placeholder="Search Customer Account...">
                             <option value="">-- General / Owner Capital Account --</option>
                             @foreach($customers as $c)
                                 <option value="{{ $c->id }}" {{ old('customer_id', $preselectedCustomerId) == $c->id ? 'selected' : '' }}>
-                                    {{ $c->name }} — Owner: {{ $c->owner_name ?: '—' }} • City: {{ $c->city ?: '—' }} (Due: Rs. {{ number_format($c->balance_due, 2) }})
+                                    {{ $c->search_dropdown_label }} (Due: Rs. {{ number_format($c->balance_due, 2) }})
                                 </option>
                             @endforeach
                         </select>

@@ -564,6 +564,7 @@
                 if (!el.tomselect) {
                     new TomSelect(el, {
                         create: false,
+                        maxOptions: null,
                         sortField: { field: "text", direction: "asc" },
                         placeholder: el.getAttribute('placeholder') || 'Search...',
                     });

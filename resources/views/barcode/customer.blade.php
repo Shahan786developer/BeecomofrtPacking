@@ -70,7 +70,7 @@
                                         data-phone="{{ $c->phone ?? '' }}"
                                         data-city="{{ $c->city ?? '' }}"
                                         data-due="{{ $c->balance_due }}">
-                                        {{ $c->search_dropdown_label }} [Code: {{ $c->formatted_code }}]
+                                        {{ $c->search_dropdown_label }}
                                     </option>
                                 @endforeach
                             </select>

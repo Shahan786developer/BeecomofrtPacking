@@ -107,12 +107,12 @@ class SaleInvoiceEnhancementsTest extends TestCase
      */
     public function test_customer_dropdown_label_format(): void
     {
-        $expected = "Metro Garments Hub — Owner: Zubair Khan • City: Lahore";
+        $expected = "Metro Garments Hub — Zubair Khan • Lahore";
         $this->assertEquals($expected, $this->customer->search_dropdown_label);
 
         // Test fallback when owner or city is missing
         $cust2 = Customer::create(['name' => 'Solo Store']);
-        $this->assertEquals("Solo Store — Owner: No Owner • City: No City", $cust2->search_dropdown_label);
+        $this->assertEquals("Solo Store", $cust2->search_dropdown_label);
     }
 
     /**

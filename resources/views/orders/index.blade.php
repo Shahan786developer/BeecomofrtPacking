@@ -281,7 +281,7 @@
             <!-- Customer with Code -->
             <div class="col-12 col-sm-6 col-md-2">
                 <label class="form-label small fw-bold text-secondary mb-1">Customer</label>
-                <select name="customer_id" class="form-select form-select-sm">
+                <select name="customer_id" class="form-select form-select-sm searchable-select" placeholder="All Customers">
                     <option value="">All Customers</option>
                     @foreach($customers as $c)
                         <option value="{{ $c->id }}" {{ request('customer_id') == $c->id ? 'selected' : '' }}>

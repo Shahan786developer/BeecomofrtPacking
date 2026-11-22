@@ -98,10 +98,10 @@
                 <!-- Customer Switcher -->
                 <div class="col-12 col-md-4">
                     <label class="form-label small fw-bold text-secondary mb-1">Switch Customer Account</label>
-                    <select name="customer_switch" class="form-select form-select-sm" onchange="if(this.value) window.location.href='/customers/' + this.value + '/ledger'">
+                    <select name="customer_switch" class="form-select form-select-sm searchable-select" placeholder="Switch Customer Account..." onchange="if(this.value) window.location.href='/customers/' + this.value + '/ledger'">
                         @foreach($allCustomers as $c)
                             <option value="{{ $c->id }}" {{ $c->id == $customer->id ? 'selected' : '' }}>
-                                {{ $c->name }} {{ $c->city ? '(' . $c->city . ')' : '' }} — Due: Rs. {{ number_format($c->balance_due, 2) }}
+                                {{ $c->search_dropdown_label }} — Due: Rs. {{ number_format($c->balance_due, 2) }}
                             </option>
                         @endforeach
                     </select>

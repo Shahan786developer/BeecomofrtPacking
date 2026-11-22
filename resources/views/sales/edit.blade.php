@@ -69,19 +69,25 @@
 
                     <!-- Customer Selection -->
                     <div class="col-12 col-md-5">
-                        <label for="customer_id" class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                            Customer Account <span class="text-danger">*</span>
-                        </label>
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label for="customer_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
+                                Customer Account <span class="text-danger">*</span>
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-customer-scanner" data-target="customer_id" title="Scan Customer Barcode with Camera">
+                                <i class="bi bi-qr-code-scan me-1"></i> Scan
+                            </button>
+                        </div>
                         <select name="customer_id" id="customer_id" required class="searchable-select form-select form-select-sm">
                             <option value="">Select Customer...</option>
                             @foreach($customers as $customer)
                                 <option value="{{ $customer->id }}" 
+                                    data-code="{{ $customer->formatted_code }}"
                                     data-previous-balance="{{ $customer->getPreviousBalance() }}"
                                     data-phone="{{ $customer->phone }}"
                                     data-owner="{{ $customer->owner_name }}"
                                     data-city="{{ $customer->city }}"
                                     {{ old('customer_id', $sale->customer_id) == $customer->id ? 'selected' : '' }}>
-                                    {{ $customer->name }} — Owner: {{ $customer->owner_name ?: '—' }} • City: {{ $customer->city ?: '—' }}
+                                    {{ $customer->search_dropdown_label }}
                                 </option>
                             @endforeach
                         </select>
@@ -251,6 +257,8 @@
     </form>
 
 </div>
+
+@include('components.customer-barcode-scanner')
 @endsection
 
 @push('scripts')

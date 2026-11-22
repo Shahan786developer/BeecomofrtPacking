@@ -29,9 +29,14 @@ class CustomerController extends Controller
             });
         }
 
-        $customers = $query->orderBy('name')->paginate(15)->withQueryString();
+        $perPage = (int) $request->input('per_page', 50);
+        if ($perPage <= 0 || $perPage > 500) {
+            $perPage = 50;
+        }
 
-        return view('customers.index', compact('customers', 'search'));
+        $customers = $query->orderBy('name')->paginate($perPage)->withQueryString();
+
+        return view('customers.index', compact('customers', 'search', 'perPage'));
     }
 
     public function store(Request $request)

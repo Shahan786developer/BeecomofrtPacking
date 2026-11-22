@@ -46,6 +46,18 @@
                                 class="form-control border-start-0 ps-0" autocomplete="off">
                         </div>
 
+                        <!-- Customer Filter -->
+                        <div style="min-width: 190px; max-width: 230px;">
+                            <select name="customer_id" class="form-select form-select-sm searchable-select" placeholder="All Customers...">
+                                <option value="">All Customers...</option>
+                                @foreach($customers as $c)
+                                    <option value="{{ $c->id }}" {{ request('customer_id') == $c->id ? 'selected' : '' }}>
+                                        {{ $c->search_dropdown_label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         <!-- Date range filters -->
                         <div class="input-group" style="width: auto;">
                             <span class="input-group-text bg-light text-secondary small py-1 px-2 border-end-0">From</span>
@@ -88,7 +100,7 @@
                             </a>
                         </div>
 
-                        @if(request()->anyFilled(['search', 'user_id', 'start_date', 'end_date']) || request('all_dates'))
+                        @if(request()->anyFilled(['search', 'customer_id', 'user_id', 'start_date', 'end_date']) || request('all_dates'))
                             <a href="{{ route('sales.index', request('bill_type') ? ['bill_type' => request('bill_type')] : []) }}" class="btn btn-sm btn-outline-secondary" title="Clear Filters">
                                 <i class="bi bi-x-lg"></i>
                             </a>

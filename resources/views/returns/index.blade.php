@@ -49,6 +49,18 @@
                                 class="form-control border-start-0 ps-0" autocomplete="off">
                         </div>
 
+                        <!-- Customer Filter -->
+                        <div style="min-width: 190px; max-width: 230px;">
+                            <select name="customer_id" class="form-select searchable-select" placeholder="All Customers...">
+                                <option value="">All Customers...</option>
+                                @foreach($customers as $c)
+                                    <option value="{{ $c->id }}" {{ request('customer_id') == $c->id ? 'selected' : '' }}>
+                                        {{ $c->search_dropdown_label }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
                         @if(Auth::user()->isSuperAdmin())
                         <select name="user_id" class="form-select" style="min-width: 150px; max-width: 190px;" onchange="this.form.submit()">
                             <option value="">All Users...</option>
@@ -63,7 +75,7 @@
                         <button type="submit" class="btn btn-primary fw-bold px-3">
                             Search
                         </button>
-                        @if(request()->anyFilled(['search', 'user_id']))
+                        @if(request()->anyFilled(['search', 'customer_id', 'user_id']))
                             <a href="{{ route('returns.index', request('return_type') ? ['return_type' => request('return_type')] : []) }}" class="btn btn-outline-secondary btn-clear-search" title="Clear Search">
                                 <i class="bi bi-x-lg"></i>
                             </a>

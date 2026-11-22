@@ -26,14 +26,16 @@
 
     <!-- SUMMARY METRICS CARDS -->
     <div class="row g-3">
+        <!-- Card 1: Today's Cash Collected -->
         <div class="col-12 col-sm-6 col-lg-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-3 d-flex justify-content-between align-items-center">
                     <div>
                         <span class="text-secondary small fw-bold text-uppercase d-block">
-                            Total Cash Collected {{ $isDefaultToday ? '(Today)' : '(Filtered)' }}
+                            Today's Cash Collected ({{ Carbon\Carbon::today()->format('d M') }})
                         </span>
-                        <div class="h3 fw-black text-success mb-0 font-monospace">Rs. {{ number_format($totalCollected, 2) }}</div>
+                        <div class="h3 fw-black text-success mb-0 font-monospace">Rs. {{ number_format($todayCollected, 2) }}</div>
+                        <span class="text-muted small">{{ $todayVouchers }} voucher(s) received today</span>
                     </div>
                     <div class="rounded-3 bg-success-subtle text-success p-3">
                         <i class="bi bi-wallet2 fs-3"></i>
@@ -42,14 +44,16 @@
             </div>
         </div>
 
+        <!-- Card 2: Total Filtered / Overall Collection -->
         <div class="col-12 col-sm-6 col-lg-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-3 d-flex justify-content-between align-items-center">
                     <div>
                         <span class="text-secondary small fw-bold text-uppercase d-block">
-                            Total Vouchers Issued {{ $isDefaultToday ? '(Today)' : '(Filtered)' }}
+                            {{ ($fromDate || $toDate) ? 'Filtered Collection' : 'Total All-Time Collection' }}
                         </span>
-                        <div class="h3 fw-black text-dark mb-0 font-monospace">{{ $receipts->total() }}</div>
+                        <div class="h3 fw-black text-primary mb-0 font-monospace">Rs. {{ number_format($totalCollected, 2) }}</div>
+                        <span class="text-muted small">{{ $receipts->total() }} total voucher(s) listed</span>
                     </div>
                     <div class="rounded-3 bg-primary-subtle text-primary p-3">
                         <i class="bi bi-receipt-cutoff fs-3"></i>
@@ -58,6 +62,7 @@
             </div>
         </div>
 
+        <!-- Card 3: Quick Navigation -->
         <div class="col-12 col-sm-6 col-lg-4">
             <div class="card border-0 shadow-sm h-100">
                 <div class="card-body p-3 d-flex justify-content-between align-items-center">
@@ -80,15 +85,15 @@
     <div class="card border-0 shadow-sm">
         <div class="card-body p-3">
             <form method="GET" action="{{ route('receipts.index') }}" class="row g-2 align-items-center">
-                <div class="col-12 {{ Auth::user()->isSuperAdmin() ? 'col-md-3' : 'col-md-4' }}">
+                <div class="col-12 {{ Auth::user()->isSuperAdmin() ? 'col-md-3' : 'col-md-3' }}">
                     <div class="input-group">
                         <span class="input-group-text bg-white border-end-0 text-secondary"><i class="bi bi-search"></i></span>
-                        <input type="text" name="search" value="{{ request('search') }}" class="form-control border-start-0 ps-0" placeholder="Search by voucher #, customer, or notes..." autocomplete="off">
+                        <input type="text" name="search" value="{{ request('search') }}" class="form-control border-start-0 ps-0" placeholder="Search voucher #, notes..." autocomplete="off">
                     </div>
                 </div>
 
-                <div class="col-12 col-sm-6 {{ Auth::user()->isSuperAdmin() ? 'col-md-2' : 'col-md-3' }}">
-                    <select name="customer_id" class="form-select">
+                <div class="col-12 col-sm-6 {{ Auth::user()->isSuperAdmin() ? 'col-md-3' : 'col-md-4' }}">
+                    <select name="customer_id" class="form-select searchable-select" placeholder="Search Customer...">
                         <option value="">All Customers...</option>
                         @foreach($customers as $c)
                             <option value="{{ $c->id }}" {{ request('customer_id') == $c->id ? 'selected' : '' }}>
@@ -115,39 +120,44 @@
                     <input type="date" name="from_date" value="{{ $fromDate }}" class="form-control" title="From Date">
                 </div>
 
-                <div class="col-6 col-sm-3 col-md-2">
+                <div class="col-6 col-sm-3 col-md-1">
                     <input type="date" name="to_date" value="{{ $toDate }}" class="form-control" title="To Date">
                 </div>
 
                 <div class="col-12 col-md-1 d-flex gap-1">
                     <button type="submit" class="btn btn-primary w-100 fw-bold">Filter</button>
-                    @if(request()->hasAny(['search', 'customer_id', 'user_id', 'from_date', 'to_date', 'all_dates']))
+                    @if(request()->hasAny(['search', 'customer_id', 'user_id', 'from_date', 'to_date']))
                         <a href="{{ route('receipts.index') }}" class="btn btn-outline-secondary" title="Clear Filters"><i class="bi bi-x-lg"></i></a>
                     @endif
                 </div>
             </form>
 
-            <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+            <!-- Quick Date Toggles -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small fw-bold text-secondary text-uppercase">Quick Presets:</span>
+                    <a href="{{ route('receipts.index', array_merge(request()->except('from_date', 'to_date'), ['from_date' => $todayStr, 'to_date' => $todayStr])) }}" 
+                       class="btn btn-sm {{ ($fromDate === $todayStr && $toDate === $todayStr) ? 'btn-primary' : 'btn-outline-secondary' }} py-0.5 px-2">
+                        <i class="bi bi-calendar-event me-1"></i> Today
+                    </a>
+                    <a href="{{ route('receipts.index', array_merge(request()->except('from_date', 'to_date'), ['from_date' => $yesterdayStr, 'to_date' => $yesterdayStr])) }}" 
+                       class="btn btn-sm {{ ($fromDate === $yesterdayStr && $toDate === $yesterdayStr) ? 'btn-primary' : 'btn-outline-secondary' }} py-0.5 px-2">
+                        <i class="bi bi-calendar-minus me-1"></i> Yesterday
+                    </a>
+                    <a href="{{ route('receipts.index', request()->except('from_date', 'to_date')) }}" 
+                       class="btn btn-sm {{ (!$fromDate && !$toDate) ? 'btn-primary' : 'btn-outline-secondary' }} py-0.5 px-2">
+                        <i class="bi bi-calendar-range me-1"></i> All Receipts
+                    </a>
+                </div>
                 <div>
-                    @if($isDefaultToday)
+                    @if($fromDate || $toDate)
                         <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
-                            <i class="bi bi-clock-history me-1"></i> Showing Today's Receipts ({{ Carbon\Carbon::today()->format('d M Y') }})
+                            <i class="bi bi-funnel me-1"></i> Filter: {{ $fromDate ?: 'Start' }} to {{ $toDate ?: 'Now' }}
                         </span>
                     @else
                         <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
-                            <i class="bi bi-funnel me-1"></i> Custom Date Range Active
+                            <i class="bi bi-check2-all me-1"></i> Showing All History (Most Recent First)
                         </span>
-                    @endif
-                </div>
-                <div>
-                    @if($isDefaultToday)
-                        <a href="{{ route('receipts.index', ['all_dates' => 1]) }}" class="btn btn-sm btn-link text-decoration-none text-secondary py-0">
-                            <i class="bi bi-calendar-range me-1"></i> View All Dates History
-                        </a>
-                    @else
-                        <a href="{{ route('receipts.index') }}" class="btn btn-sm btn-link text-decoration-none text-primary py-0">
-                            <i class="bi bi-calendar-check me-1"></i> Switch to Today Only
-                        </a>
                     @endif
                 </div>
             </div>

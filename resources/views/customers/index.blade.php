@@ -43,6 +43,15 @@
                     <button type="submit" class="btn btn-primary px-3">Search</button>
                     <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary btn-clear-search {{ !empty($search) ? '' : 'd-none' }}">Clear</a>
                 </div>
+                <div class="col-auto ms-auto d-flex align-items-center gap-2">
+                    <label class="small text-secondary fw-semibold mb-0">Show:</label>
+                    <select name="per_page" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                        <option value="15" {{ ($perPage ?? 50) == 15 ? 'selected' : '' }}>15</option>
+                        <option value="50" {{ ($perPage ?? 50) == 50 ? 'selected' : '' }}>50</option>
+                        <option value="100" {{ ($perPage ?? 50) == 100 ? 'selected' : '' }}>100</option>
+                        <option value="500" {{ ($perPage ?? 50) == 500 ? 'selected' : '' }}>All (350+)</option>
+                    </select>
+                </div>
             </form>
         </div>
     </div>
@@ -71,11 +80,13 @@
                                     <a href="{{ route('customers.ledger', $c) }}" class="fw-bold text-dark text-decoration-none hover-primary fs-6" title="View Customer History & Ledger">
                                         {{ $c->name }} <i class="bi bi-journal-text text-primary small ms-1"></i>
                                     </a>
-                                    <span class="badge bg-light text-primary border font-monospace small">{{ $c->formatted_code }}</span>
+                                    @if($c->code && !str_contains($c->name, '(' . $c->code . ')'))
+                                        <span class="badge bg-light text-primary border font-monospace small">{{ $c->formatted_code }}</span>
+                                    @endif
                                 </div>
                                 @if($c->owner_name)
                                     <span class="small text-secondary d-block mt-0.5">
-                                        <i class="bi bi-person text-muted me-1"></i>Owner: <strong class="text-dark">{{ $c->owner_name }}</strong>
+                                        <i class="bi bi-person text-muted me-1"></i><strong class="text-dark">{{ $c->owner_name }}</strong>
                                     </span>
                                 @endif
                             </td>

@@ -78,12 +78,18 @@ class SaleController extends Controller
             }
         }
 
+        if ($customerId = $request->input('customer_id')) {
+            $query->where('customer_id', $customerId);
+            $countsQuery->where('customer_id', $customerId);
+        }
+
         $sales = $query->orderBy('id', 'desc')->paginate(15)->withQueryString();
 
         $beeComfortCount = (clone $countsQuery)->where('bill_type', 'bee_comfort')->count();
         $chinaCount = (clone $countsQuery)->where('bill_type', 'china')->count();
         $allCount = (clone $countsQuery)->count();
         $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
+        $customers = Customer::orderBy('name')->get();
 
         return view('sales.index', compact(
             'sales',
@@ -92,6 +98,7 @@ class SaleController extends Controller
             'chinaCount',
             'allCount',
             'users',
+            'customers',
             'fromDate',
             'toDate',
             'isDefaultMonth',
