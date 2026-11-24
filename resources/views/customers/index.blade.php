@@ -41,8 +41,20 @@
                 </div>
                 <div class="col-auto">
                     <button type="submit" class="btn btn-primary px-3">Search</button>
-                    <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary btn-clear-search {{ !empty($search) ? '' : 'd-none' }}">Clear</a>
+                    <a href="{{ route('customers.index') }}" class="btn btn-outline-secondary btn-clear-search {{ (!empty($search) || request()->filled('user_id')) ? '' : 'd-none' }}">Clear</a>
                 </div>
+                @if(Auth::user()->isSuperAdmin() && $users->count() > 0)
+                <div class="col-auto">
+                    <select name="user_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">All Assigned Users</option>
+                        @foreach($users as $u)
+                            <option value="{{ $u->id }}" {{ request('user_id') == $u->id ? 'selected' : '' }}>
+                                {{ $u->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
                 <div class="col-auto ms-auto d-flex align-items-center gap-2">
                     <label class="small text-secondary fw-semibold mb-0">Show:</label>
                     <select name="per_page" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
@@ -89,6 +101,11 @@
                                         <i class="bi bi-person text-muted me-1"></i><strong class="text-dark">{{ $c->owner_name }}</strong>
                                     </span>
                                 @endif
+                                @if($c->user)
+                                    <span class="badge bg-light text-secondary border font-monospace mt-1 d-inline-block" title="Assigned Salesman">
+                                        <i class="bi bi-person-badge text-primary me-1"></i>{{ $c->user->name }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="py-3 font-monospace small">
                                 <div class="d-flex flex-column gap-1">
@@ -130,15 +147,22 @@
                                 @endif
                             </td>
                             <td class="py-3 text-center">
-                                @if($c->credit_days == 7)
-                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle font-monospace px-2 py-0.5">7 Days</span>
-                                @elseif($c->credit_days == 15)
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace px-2 py-0.5">15 Days</span>
-                                @elseif($c->credit_days == 30)
-                                    <span class="badge bg-info-subtle text-info border border-info-subtle font-monospace px-2 py-0.5">30 Days</span>
-                                @else
-                                    <span class="badge bg-light text-secondary border font-monospace px-2 py-0.5">None</span>
-                                @endif
+                                <div class="d-flex flex-column align-items-center gap-1">
+                                    @if($c->credit_days == 7)
+                                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle font-monospace px-2 py-0.5">7 Days</span>
+                                    @elseif($c->credit_days == 15)
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace px-2 py-0.5">15 Days</span>
+                                    @elseif($c->credit_days == 30)
+                                        <span class="badge bg-info-subtle text-info border border-info-subtle font-monospace px-2 py-0.5">30 Days</span>
+                                    @else
+                                        <span class="badge bg-light text-secondary border font-monospace px-2 py-0.5">None</span>
+                                    @endif
+                                    @if($c->credit_day)
+                                        <span class="badge bg-light text-dark border px-1.5 py-0.5 fs-8" title="Weekly Recovery Day">
+                                            <i class="bi bi-calendar-event me-0.5 text-primary"></i>{{ $c->credit_day }}
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                             <td class="py-3 text-center">
                                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace px-2.5 py-1">
@@ -273,19 +297,59 @@
                                                         </div>
                                                     </div>
 
-                                                    <!-- Credit Recovery Term (Days) -->
+                                                    <!-- Credit Recovery Term (Days) & Day of Week -->
+                                                    <div class="row g-3">
+                                                        <div class="col-12 col-md-6">
+                                                            <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                                                Credit Term (Days)
+                                                            </label>
+                                                            <select name="credit_days" class="form-select">
+                                                                <option value="" {{ old('credit_days', $c->credit_days) ? '' : 'selected' }}>None / Cash Basis</option>
+                                                                <option value="7" {{ old('credit_days', $c->credit_days) == 7 ? 'selected' : '' }}>7 Days (Weekly Recovery)</option>
+                                                                <option value="15" {{ old('credit_days', $c->credit_days) == 15 ? 'selected' : '' }}>15 Days (Bi-Weekly Recovery)</option>
+                                                                <option value="30" {{ old('credit_days', $c->credit_days) == 30 ? 'selected' : '' }}>30 Days (Monthly Recovery)</option>
+                                                            </select>
+                                                        </div>
+                                                        <div class="col-12 col-md-6">
+                                                            <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                                                Recovery Day (Weekly)
+                                                            </label>
+                                                            <select name="credit_day" class="form-select">
+                                                                <option value="" {{ old('credit_day', $c->credit_day) ? '' : 'selected' }}>None / Any Day</option>
+                                                                @foreach(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as $day)
+                                                                    <option value="{{ $day }}" {{ old('credit_day', $c->credit_day) === $day ? 'selected' : '' }}>{{ $day }}</option>
+                                                                @endforeach
+                                                            </select>
+                                                        </div>
+                                                    </div>
+
+                                                    <!-- Assigned Salesman / User -->
                                                     <div>
                                                         <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                                                            Credit / Recovery Term (Default Cycle)
+                                                            Assigned Salesman / User
                                                         </label>
-                                                        <select name="credit_days" class="form-select">
-                                                            <option value="" {{ old('credit_days', $c->credit_days) ? '' : 'selected' }}>None / Cash Basis (No Credit Cycle)</option>
-                                                            <option value="7" {{ old('credit_days', $c->credit_days) == 7 ? 'selected' : '' }}>7 Days (Weekly Recovery)</option>
-                                                            <option value="15" {{ old('credit_days', $c->credit_days) == 15 ? 'selected' : '' }}>15 Days (Bi-Weekly Recovery)</option>
-                                                            <option value="30" {{ old('credit_days', $c->credit_days) == 30 ? 'selected' : '' }}>30 Days (Monthly Recovery)</option>
+                                                        <select name="user_id" class="form-select">
+                                                            <option value="">Unassigned / General Customer</option>
+                                                            @foreach($users as $u)
+                                                                <option value="{{ $u->id }}" {{ old('user_id', $c->user_id) == $u->id ? 'selected' : '' }}>
+                                                                    {{ $u->name }} ({{ ucfirst($u->role) }})
+                                                                </option>
+                                                            @endforeach
                                                         </select>
-                                                        <div class="form-text fs-7 text-muted">Customer automatically enters Default List if previous balance is unpaid past these days.</div>
+                                                        <div class="form-text fs-7 text-muted">Customer is linked to this salesman for account recovery and order management.</div>
                                                     </div>
+
+                                                    @if(Auth::user()->isSuperAdmin() && $c->is_default_dismissed)
+                                                    <div class="alert alert-warning py-2 px-3 small d-flex justify-content-between align-items-center mb-0">
+                                                        <div>
+                                                            <i class="bi bi-shield-x me-1"></i> Customer is currently <strong>dismissed from Default List</strong>.
+                                                        </div>
+                                                        <div class="form-check mb-0">
+                                                            <input type="checkbox" name="restore_default" value="1" id="restore_{{ $c->id }}" class="form-check-input">
+                                                            <label for="restore_{{ $c->id }}" class="form-check-label fw-bold text-dark">Re-enable Tracking</label>
+                                                        </div>
+                                                    </div>
+                                                    @endif
 
                                                     <!-- Physical Address -->
                                                     <div>
@@ -428,18 +492,46 @@
                         </div>
                     </div>
 
-                    <!-- Credit Recovery Term (Days) -->
+                    <!-- Credit Recovery Term (Days) & Day of Week -->
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                Credit Term (Days)
+                            </label>
+                            <select name="credit_days" class="form-select">
+                                <option value="" selected>None / Cash Basis</option>
+                                <option value="7">7 Days (Weekly Recovery)</option>
+                                <option value="15">15 Days (Bi-Weekly Recovery)</option>
+                                <option value="30">30 Days (Monthly Recovery)</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                Recovery Day (Weekly)
+                            </label>
+                            <select name="credit_day" class="form-select">
+                                <option value="" selected>None / Any Day</option>
+                                @foreach(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as $day)
+                                    <option value="{{ $day }}">{{ $day }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Assigned Salesman / User -->
                     <div>
                         <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                            Credit / Recovery Term (Default Cycle)
+                            Assigned Salesman / User
                         </label>
-                        <select name="credit_days" class="form-select">
-                            <option value="" selected>None / Cash Basis (No Credit Cycle)</option>
-                            <option value="7">7 Days (Weekly Recovery)</option>
-                            <option value="15">15 Days (Bi-Weekly Recovery)</option>
-                            <option value="30">30 Days (Monthly Recovery)</option>
+                        <select name="user_id" class="form-select">
+                            <option value="">Unassigned / General Customer</option>
+                            @foreach($users as $u)
+                                <option value="{{ $u->id }}" {{ Auth::id() == $u->id ? 'selected' : '' }}>
+                                    {{ $u->name }} ({{ ucfirst($u->role) }})
+                                </option>
+                            @endforeach
                         </select>
-                        <div class="form-text fs-7 text-muted">Customer automatically enters Default List if previous balance is unpaid past these days.</div>
+                        <div class="form-text fs-7 text-muted">Customer is linked to this salesman for account recovery and order management.</div>
                     </div>
 
                     <!-- Physical Address -->

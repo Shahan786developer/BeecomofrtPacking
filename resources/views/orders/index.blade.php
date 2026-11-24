@@ -190,14 +190,18 @@
             </div>
             <p class="text-secondary small mb-0 mt-1">Book customer articles by Cup, Color, and 10-size matrix breakdown (32 to 50) with clean grouping.</p>
         </div>
-        @if(Auth::user()->hasPermission('orders', 'create'))
         <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-outline-primary px-3 shadow-sm d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#manageColorsModal">
+                <i class="bi bi-palette-fill"></i>
+                <span>Add / Manage Colors</span>
+            </button>
+            @if(Auth::user()->hasPermission('orders', 'create'))
             <a href="{{ route('orders.create') }}" class="btn btn-primary px-3 shadow-sm d-inline-flex align-items-center gap-2">
                 <i class="bi bi-plus-circle-fill"></i>
                 <span>Book New Order</span>
             </a>
+            @endif
         </div>
-        @endif
     </div>
 
     <!-- QUICK METRIC SUMMARY CARDS -->
@@ -569,4 +573,6 @@
     </div>
 
 </div>
+
+@include('orders._color_modal')
 @endsection

@@ -286,13 +286,12 @@ class SaleInvoiceEnhancementsTest extends TestCase
         $res = $this->get(route('sales.print', $saleWithBal));
         $res->assertStatus(200);
 
-        // Company info
-        $res->assertSee('Bee Comfort');
-
-        // Customer card: Phone visible, Owner and City removed
-        $res->assertSee($this->customer->phone);
+        // Customer card: Phone, Owner and City removed
+        $res->assertDontSee($this->customer->phone);
         $res->assertDontSee('Owner:');
         $res->assertDontSee('City:');
+        $res->assertDontSee('China Bill');
+        $res->assertDontSee('Bee Comfort Bill');
 
         // Product title without pieces or code
         $res->assertSee('Summer Tee');

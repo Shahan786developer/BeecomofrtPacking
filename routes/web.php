@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BarcodeController;
 use App\Http\Controllers\CashReceiptController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ColorController;
 use App\Http\Controllers\CompanyProfileController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -104,6 +105,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/{order}/edit', [SaleOrderController::class, 'edit'])->middleware('permission:orders,update')->name('edit');
         Route::put('/{order}', [SaleOrderController::class, 'update'])->middleware('permission:orders,update')->name('update');
         Route::delete('/{order}', [SaleOrderController::class, 'destroy'])->middleware('permission:orders,delete')->name('destroy');
+
+        // Color Management Routes
+        Route::get('/colors/list', [ColorController::class, 'index'])->middleware('permission:orders,read')->name('colors.index');
+        Route::post('/colors', [ColorController::class, 'store'])->middleware('permission:orders,create')->name('colors.store');
+        Route::delete('/colors/{color}', [ColorController::class, 'destroy'])->middleware('permission:orders,delete')->name('colors.destroy');
     });
 
     // Sales / Customer Invoices
@@ -162,6 +168,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/', [CustomerController::class, 'store'])->middleware('permission:customers,create')->name('store');
         Route::get('/{customer}/ledger', [CustomerController::class, 'ledger'])->middleware('permission:customers,read')->name('ledger');
         Route::get('/{customer}/print-statement', [CustomerController::class, 'printStatement'])->middleware('permission:customers,print')->name('print-statement');
+        Route::delete('/{customer}/dismiss-default', [CustomerController::class, 'dismissFromDefaultList'])->middleware('permission:customers,delete')->name('dismiss-default');
         Route::get('/{customer}', [CustomerController::class, 'ledger'])->middleware('permission:customers,read')->name('show');
         Route::put('/{customer}', [CustomerController::class, 'update'])->middleware('permission:customers,update')->name('update');
         Route::delete('/{customer}', [CustomerController::class, 'destroy'])->middleware('permission:customers,delete')->name('destroy');

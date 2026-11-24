@@ -12,6 +12,7 @@ class Customer extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
         'name',
         'code',
         'owner_name',
@@ -25,11 +26,21 @@ class Customer extends Model
         'ntn',
         'strn',
         'credit_days',
+        'credit_day',
+        'is_default_dismissed',
+        'default_dismissed_at',
     ];
 
     protected $casts = [
         'credit_days' => 'integer',
+        'is_default_dismissed' => 'boolean',
+        'default_dismissed_at' => 'datetime',
     ];
+
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 
     public function getFormattedCodeAttribute(): string
     {
@@ -161,11 +172,7 @@ class Customer extends Model
         if (!$oldestUnpaid) {
             // Edge case: customer has positive balance due but no specific sales in table
             $date = $this->created_at ? Carbon::parse($this->created_at)->startOfDay() : now()->startOfDay();
-            $daysElapsed = (int) $date->diffInDays(now()->startOfDay());
-            $creditDays = (int) ($this->credit_days ?: 0);
-            $dueDate = $creditDays > 0 ? (clone $date)->addDays($creditDays) : null;
-            $isOverdue = $creditDays > 0 && ($daysElapsed > $creditDays);
-            $overdueDays = $isOverdue ? ($daysElapsed - $creditDays) : 0;
+            $calc = $this->calculateDueDateAndOverdue($date, (int)($this->credit_days ?: 0), $this->credit_day);
 
             return [
                 'sale' => null,
@@ -174,20 +181,17 @@ class Customer extends Model
                 'invoice_amount' => $due,
                 'unpaid_portion' => $due,
                 'total_balance_due' => $due,
-                'days_elapsed' => $daysElapsed,
-                'credit_days' => $creditDays,
-                'due_date' => $dueDate,
-                'is_overdue' => $isOverdue,
-                'overdue_days' => $overdueDays,
+                'days_elapsed' => $calc['days_elapsed'],
+                'credit_days' => $calc['credit_days'],
+                'credit_day' => $calc['credit_day'],
+                'due_date' => $calc['due_date'],
+                'is_overdue' => $calc['is_overdue'],
+                'overdue_days' => $calc['overdue_days'],
             ];
         }
 
         $invoiceDate = $oldestUnpaid->invoice_date ? Carbon::parse($oldestUnpaid->invoice_date)->startOfDay() : Carbon::parse($oldestUnpaid->created_at)->startOfDay();
-        $daysElapsed = (int) $invoiceDate->diffInDays(now()->startOfDay());
-        $creditDays = (int) ($this->credit_days ?: 0);
-        $dueDate = $creditDays > 0 ? (clone $invoiceDate)->addDays($creditDays) : null;
-        $isOverdue = $creditDays > 0 && ($daysElapsed > $creditDays);
-        $overdueDays = $isOverdue ? ($daysElapsed - $creditDays) : 0;
+        $calc = $this->calculateDueDateAndOverdue($invoiceDate, (int)($this->credit_days ?: 0), $this->credit_day);
 
         return [
             'sale' => $oldestUnpaid,
@@ -196,8 +200,58 @@ class Customer extends Model
             'invoice_amount' => (float) $oldestUnpaid->total_amount,
             'unpaid_portion' => $unpaidPortion,
             'total_balance_due' => $due,
+            'days_elapsed' => $calc['days_elapsed'],
+            'credit_days' => $calc['credit_days'],
+            'credit_day' => $calc['credit_day'],
+            'due_date' => $calc['due_date'],
+            'is_overdue' => $calc['is_overdue'],
+            'overdue_days' => $calc['overdue_days'],
+        ];
+    }
+
+    /**
+     * Calculate Due Date and Overdue status
+     * If credit_day is set, due date is the specified day of week on or after invoice_date + credit_days.
+     * The customer becomes overdue only after that entire day has finished (past 12:00 AM midnight).
+     */
+    public function calculateDueDateAndOverdue(Carbon|string $startDate, ?int $creditDays = null, ?string $creditDay = null): array
+    {
+        $startDate = is_string($startDate) ? Carbon::parse($startDate)->startOfDay() : (clone $startDate)->startOfDay();
+        $creditDays = $creditDays !== null ? $creditDays : (int)($this->credit_days ?: 0);
+        $creditDay = $creditDay !== null ? $creditDay : $this->credit_day;
+
+        $daysElapsed = (int) $startDate->diffInDays(now()->startOfDay());
+        $dueDate = null;
+        $isOverdue = false;
+        $overdueDays = 0;
+
+        if ($creditDays > 0) {
+            $baseDueDate = (clone $startDate)->addDays($creditDays);
+            $normalizedDay = $creditDay ? ucfirst(strtolower(trim($creditDay))) : null;
+
+            if ($normalizedDay && in_array($normalizedDay, ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])) {
+                if ($baseDueDate->format('l') === $normalizedDay) {
+                    $dueDate = $baseDueDate;
+                } else {
+                    $dueDate = (clone $baseDueDate)->next($normalizedDay);
+                }
+            } else {
+                $dueDate = $baseDueDate;
+            }
+
+            if (!$this->is_default_dismissed && $dueDate) {
+                // Must pass the entire day: once 12:00 AM midnight arrives (new day begins), now()->startOfDay() > dueDate->startOfDay()
+                if (now()->startOfDay()->gt($dueDate->startOfDay())) {
+                    $isOverdue = true;
+                    $overdueDays = (int) $dueDate->startOfDay()->diffInDays(now()->startOfDay());
+                }
+            }
+        }
+
+        return [
             'days_elapsed' => $daysElapsed,
             'credit_days' => $creditDays,
+            'credit_day' => $creditDay,
             'due_date' => $dueDate,
             'is_overdue' => $isOverdue,
             'overdue_days' => $overdueDays,
@@ -206,10 +260,14 @@ class Customer extends Model
 
     /**
      * Is this customer in the Default List?
-     * (Has credit_days, has balance_due > 0, and days_elapsed > credit_days)
+     * (Has credit_days, has balance_due > 0, not dismissed, and due date has fully passed)
      */
     public function isDefaulter(): bool
     {
+        if ($this->is_default_dismissed) {
+            return false;
+        }
+
         if (empty($this->credit_days) || (int)$this->credit_days <= 0) {
             return false;
         }

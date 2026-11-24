@@ -58,6 +58,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Assigned Customers relationship
+     */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(Customer::class, 'user_id');
+    }
+
+    /**
      * Check if user has specific permission on a module.
      * Actions: 'create', 'read', 'update', 'delete', 'print'
      */

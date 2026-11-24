@@ -71,7 +71,7 @@
                                             data-paid="{{ $c->total_paid }}"
                                             data-returned="{{ $c->total_returned }}"
                                             data-due="{{ $c->balance_due }}">
-                                            {{ $c->search_dropdown_label }} — [Pending Due: Rs. {{ number_format($c->balance_due, 2) }}]
+                                            {{ $c->search_dropdown_label }}
                                         </option>
                                     @endforeach
                                 </select>
@@ -172,13 +172,18 @@
                     </div>
 
                     <!-- Submit Buttons -->
-                    <div class="pt-3 border-top d-flex justify-content-between align-items-center">
+                    <div class="pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <a href="{{ route('receipts.index') }}" class="btn btn-outline-secondary">
-                            Cancel
+                            <i class="bi bi-x-circle me-1"></i> Cancel
                         </a>
-                        <button type="submit" class="btn btn-success btn-lg fw-bold shadow-sm px-4">
-                            <i class="bi bi-check2-circle me-1"></i> Save Cash Receipt Voucher
-                        </button>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit" name="action" value="save_and_exit" class="btn btn-success fw-bold px-4 py-2 shadow-sm">
+                                <i class="bi bi-check2-circle me-1"></i> Save &amp; Exit
+                            </button>
+                            <button type="submit" name="action" value="save_and_print" class="btn btn-primary fw-bold px-4 py-2 shadow-sm">
+                                <i class="bi bi-printer me-1"></i> Save &amp; Print
+                            </button>
+                        </div>
                     </div>
 
                 </form>

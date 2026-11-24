@@ -341,17 +341,30 @@
                 </div>
 
                 <div class="row g-2">
-                    <div class="col-12 col-sm-6">
+                    <div class="col-12 col-sm-4">
                         <label class="form-label small fw-bold text-secondary text-uppercase mb-1">City / Town</label>
                         <input type="text" id="modal_cust_city" placeholder="e.g. Lahore, Karachi" class="form-control form-control-sm">
                     </div>
-                    <div class="col-12 col-sm-6">
-                        <label class="form-label small fw-bold text-secondary text-uppercase mb-1">Credit / Recovery Term</label>
+                    <div class="col-12 col-sm-4">
+                        <label class="form-label small fw-bold text-secondary text-uppercase mb-1">Credit / Term</label>
                         <select id="modal_cust_credit_days" class="form-select form-select-sm">
                             <option value="">None / Cash Basis</option>
                             <option value="7">7 Days (Weekly)</option>
                             <option value="15">15 Days (Bi-Weekly)</option>
                             <option value="30">30 Days (Monthly)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <label class="form-label small fw-bold text-secondary text-uppercase mb-1">Recovery Day</label>
+                        <select id="modal_cust_credit_day" class="form-select form-select-sm">
+                            <option value="">None / Any Day</option>
+                            <option value="Monday">Monday</option>
+                            <option value="Tuesday">Tuesday</option>
+                            <option value="Wednesday">Wednesday</option>
+                            <option value="Thursday">Thursday</option>
+                            <option value="Friday">Friday</option>
+                            <option value="Saturday">Saturday</option>
+                            <option value="Sunday">Sunday</option>
                         </select>
                     </div>
                 </div>
@@ -797,6 +810,8 @@
         const strn = strnEl ? strnEl.value.trim() : null;
         const creditDaysEl = document.getElementById('modal_cust_credit_days');
         const creditDays = creditDaysEl ? creditDaysEl.value : null;
+        const creditDayEl = document.getElementById('modal_cust_credit_day');
+        const creditDay = creditDayEl ? creditDayEl.value : null;
 
         if (!name) {
             alert('Customer name is required.');
@@ -823,6 +838,7 @@
                 ntn: ntn || null,
                 strn: strn || null,
                 credit_days: creditDays ? parseInt(creditDays) : null,
+                credit_day: creditDay || null,
             })
         })
         .then(r => r.json())

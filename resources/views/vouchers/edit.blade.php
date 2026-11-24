@@ -64,7 +64,7 @@
                             <option value="">-- General / Owner Capital Account --</option>
                             @foreach($customers as $c)
                                 <option value="{{ $c->id }}" {{ old('customer_id', $voucher->customer_id) == $c->id ? 'selected' : '' }}>
-                                    {{ $c->search_dropdown_label }} (Due: Rs. {{ number_format($c->balance_due, 2) }})
+                                    {{ $c->search_dropdown_label }}
                                 </option>
                             @endforeach
                         </select>

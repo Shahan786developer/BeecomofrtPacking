@@ -51,10 +51,10 @@
             <div class="card-body p-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
                 <div>
                     <span class="text-white-50 text-uppercase fw-bold fs-7 d-block mb-1">
-                        Generated Unified Product Title ({{ $activeType }}):
+                        {{ $activeType === 'China' ? 'Generated Unified Product Title (China):' : 'Product Title Preview (Bee Comfort):' }}
                     </span>
                     <h3 id="live-product-title" class="h4 fw-bold text-white mb-0">
-                        Comfort Fit (12 pieces) AA-01
+                        {{ $activeType === 'China' ? 'Comfort Fit (12 pieces) AA-01' : 'Product Title' }}
                     </h3>
                 </div>
                 <span class="badge bg-white {{ $activeType === 'China' ? 'text-danger' : 'text-primary' }} fw-bold px-3 py-2">
@@ -97,49 +97,61 @@
                                     placeholder="e.g. BILL-101 (Optional)" class="form-control font-monospace fw-semibold">
                             </div>
 
-                            <!-- Category -->
-                            <div class="col-12 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label for="category_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
-                                        Category <span class="text-danger">*</span>
+                            @if($activeType === 'Bee Comfort')
+                                <!-- Simple Product Title for Bee Comfort -->
+                                <div class="col-12 col-md-6">
+                                    <label for="product_title" class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                        Product Title <span class="text-danger">*</span>
                                     </label>
-                                    <a href="{{ route('categories.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
-                                        + New
-                                    </a>
+                                    <input type="text" name="product_title" id="product_title" value="{{ old('product_title') }}" required
+                                        placeholder="e.g. Cotton Soft Bra / Summer Tee" class="form-control fw-bold fs-6">
+                                    <div class="form-text small text-secondary">Enter simple product title / article name</div>
                                 </div>
-                                <select name="category_id" id="category_id" required class="searchable-select form-select">
-                                    <option value="">Select Category</option>
-                                    @foreach($categories as $category)
-                                        <option value="{{ $category->id }}" 
-                                            {{ old('category_id', $defaultCategory->id ?? '') == $category->id ? 'selected' : '' }} 
-                                            data-name="{{ $category->name }}">
-                                            {{ $category->name }} {{ $category->is_default ? '(Default)' : '' }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @else
+                                <!-- Category for China -->
+                                <div class="col-12 col-md-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="category_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
+                                            Category <span class="text-danger">*</span>
+                                        </label>
+                                        <a href="{{ route('categories.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
+                                            + New
+                                        </a>
+                                    </div>
+                                    <select name="category_id" id="category_id" required class="searchable-select form-select">
+                                        <option value="">Select Category</option>
+                                        @foreach($categories as $category)
+                                            <option value="{{ $category->id }}" 
+                                                {{ old('category_id', $defaultCategory->id ?? '') == $category->id ? 'selected' : '' }} 
+                                                data-name="{{ $category->name }}">
+                                                {{ $category->name }} {{ $category->is_default ? '(Default)' : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
 
-                            <!-- Dozens (12 default) -->
-                            <div class="col-12 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label for="dozen_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
-                                        Dozens Unit <span class="text-danger">*</span>
-                                    </label>
-                                    <a href="{{ route('dozens.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
-                                        + New
-                                    </a>
+                                <!-- Dozens for China -->
+                                <div class="col-12 col-md-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="dozen_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
+                                            Dozens Unit <span class="text-danger">*</span>
+                                        </label>
+                                        <a href="{{ route('dozens.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
+                                            + New
+                                        </a>
+                                    </div>
+                                    <select name="dozen_id" id="dozen_id" required class="searchable-select form-select">
+                                        <option value="">Select Dozens Unit</option>
+                                        @foreach($dozens as $dozen)
+                                            <option value="{{ $dozen->id }}" 
+                                                {{ old('dozen_id', $defaultDozen->id ?? null) == $dozen->id ? 'selected' : '' }}
+                                                data-label="{{ $dozen->label }}">
+                                                {{ $dozen->label }} {{ $dozen->is_default ? '(Default)' : '' }}
+                                            </option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                                <select name="dozen_id" id="dozen_id" required class="searchable-select form-select">
-                                    <option value="">Select Dozens Unit</option>
-                                    @foreach($dozens as $dozen)
-                                        <option value="{{ $dozen->id }}" 
-                                            {{ old('dozen_id', $defaultDozen->id ?? null) == $dozen->id ? 'selected' : '' }}
-                                            data-label="{{ $dozen->label }}">
-                                            {{ $dozen->label }} {{ $dozen->is_default ? '(Default)' : '' }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @endif
                         </div>
                     </div>
 
@@ -150,18 +162,20 @@
                         </h6>
 
                         <div class="row g-3">
-                            <!-- Product Code (Auto hyphen: 2 letters, hyphen, 2 numbers) -->
-                            <div class="col-12 col-md-4">
-                                <label for="product_code" class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                                    Product Code <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" name="product_code" id="product_code" value="{{ old('product_code') }}" required
-                                    placeholder="e.g. AA-01" maxlength="5" style="text-transform: uppercase;" class="form-control font-monospace fw-bold text-uppercase">
-                                <div class="form-text small text-secondary">Auto-formatted: 2 letters, hyphen, 2 digits (e.g. AA-01)</div>
-                            </div>
+                            @if($activeType === 'China')
+                                <!-- Product Code (Auto hyphen: 2 letters, hyphen, 2 numbers) -->
+                                <div class="col-12 col-md-4">
+                                    <label for="product_code" class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                        Product Code <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" name="product_code" id="product_code" value="{{ old('product_code') }}" required
+                                        placeholder="e.g. AA-01" maxlength="5" style="text-transform: uppercase;" class="form-control font-monospace fw-bold text-uppercase">
+                                    <div class="form-text small text-secondary">Auto-formatted: 2 letters, hyphen, 2 digits (e.g. AA-01)</div>
+                                </div>
+                            @endif
 
                             <!-- SKU Code -->
-                            <div class="col-12 col-md-4">
+                            <div class="col-12 {{ $activeType === 'China' ? 'col-md-4' : 'col-md-6' }}">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <label for="sku_code" class="form-label small fw-bold text-secondary text-uppercase mb-0">
                                         {{ $activeType === 'China' ? 'SKU Code (7-Digits)' : 'Manual SKU Code' }} <span class="text-danger">*</span>
@@ -186,7 +200,7 @@
                             </div>
 
                             <!-- Initial Stock Quantity -->
-                            <div class="col-12 col-md-4">
+                            <div class="col-12 {{ $activeType === 'China' ? 'col-md-4' : 'col-md-6' }}">
                                 <label for="quantity" class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                     Initial Stock Quantity <span class="text-danger">*</span>
                                 </label>
@@ -196,11 +210,10 @@
                         </div>
                     </div>
 
-                    @if($activeType === 'China')
-                    <!-- Section 3: Pricing Configuration (Only for China) -->
+                    <!-- Section 3: Pricing Configuration (Rupees Rs.) -->
                     <div>
                         <h6 class="fw-bold text-secondary text-uppercase border-bottom pb-2 mb-3">
-                            <i class="bi bi-cash-coin text-danger me-1"></i> 3. Pricing Configuration (Rupees Rs.)
+                            <i class="bi bi-cash-coin {{ $activeType === 'China' ? 'text-danger' : 'text-primary' }} me-1"></i> 3. Pricing Configuration (Rupees Rs.)
                         </h6>
 
                         <div class="row g-3">
@@ -249,7 +262,6 @@
                             </div>
                         </div>
                     </div>
-                    @endif
 
                     <!-- Form Actions -->
                     <div class="pt-4 border-top d-flex justify-content-end gap-2">

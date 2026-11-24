@@ -101,7 +101,7 @@
                     <select name="customer_switch" class="form-select form-select-sm searchable-select" placeholder="Switch Customer Account..." onchange="if(this.value) window.location.href='/customers/' + this.value + '/ledger'">
                         @foreach($allCustomers as $c)
                             <option value="{{ $c->id }}" {{ $c->id == $customer->id ? 'selected' : '' }}>
-                                {{ $c->search_dropdown_label }} — Due: Rs. {{ number_format($c->balance_due, 2) }}
+                                {{ $c->search_dropdown_label }}
                             </option>
                         @endforeach
                     </select>

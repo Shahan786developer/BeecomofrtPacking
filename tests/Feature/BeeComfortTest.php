@@ -584,14 +584,14 @@ class BeeComfortTest extends TestCase
         $this->assertEquals('Bee Comfort Premium Garments', $company->company_name);
         $this->assertEquals('+92 321 7654321', $company->phone_primary);
 
-        // Verify print view for sale uses updated company profile
+        // Verify print view for sale uses updated company profile terms and does not display phone/email
         $sale = Sale::first();
         if ($sale) {
             $printResponse = $this->get(route('sales.print', $sale));
             $printResponse->assertStatus(200);
             $printResponse->assertSee('Bee Comfort Premium Garments');
-            $printResponse->assertSee('+92 321 7654321');
-            $printResponse->assertSee('Plot #45, Industrial Estate, Faisalabad');
+            $printResponse->assertDontSee('+92 321 7654321');
+            $printResponse->assertDontSee('sales@beecomfort.com');
         }
     }
 
@@ -871,9 +871,9 @@ class BeeComfortTest extends TestCase
         $response = $this->get(route('sales.print', $sale));
         $response->assertStatus(200);
 
-        // Customer phone must appear, Owner and City must not appear
+        // Customer phone, Owner and City must not appear
         if ($sale->customer->phone) {
-            $response->assertSee($sale->customer->phone);
+            $response->assertDontSee($sale->customer->phone);
         }
         $response->assertDontSee('Owner:');
         $response->assertDontSee('City:');
@@ -1297,4 +1297,68 @@ class BeeComfortTest extends TestCase
         $movementsResponse->assertSee('Al-Madina Traders');
         $movementsResponse->assertSee('(Haji Usman)');
     }
+
+    /**
+     * Test Color Management: adding color with color picker hex code, automatic contrast text, and deletion
+     */
+    public function test_color_management_store_and_contrast(): void
+    {
+        // 1. Add Dark Color (e.g. Dark Maroon #3b0a0a) -> Contrast text must be #ffffff (White)
+        $darkResponse = $this->post(route('orders.colors.store'), [
+            'name' => 'Dark Maroon',
+            'color_code' => '#3b0a0a',
+        ]);
+        $darkResponse->assertRedirect();
+
+        $darkColor = \App\Models\Color::where('name', 'Dark Maroon')->first();
+        $this->assertNotNull($darkColor);
+        $this->assertEquals('#3b0a0a', $darkColor->color_code);
+        $this->assertEquals('#ffffff', $darkColor->text_color);
+
+        // 2. Add Light Color (e.g. Pale Cream #fef9c3) -> Contrast text must be #000000 (Black)
+        $lightResponse = $this->post(route('orders.colors.store'), [
+            'name' => 'Pale Cream',
+            'color_code' => '#fef9c3',
+        ]);
+        $lightResponse->assertRedirect();
+
+        $lightColor = \App\Models\Color::where('name', 'Pale Cream')->first();
+        $this->assertNotNull($lightColor);
+        $this->assertEquals('#fef9c3', $lightColor->color_code);
+        $this->assertEquals('#000000', $lightColor->text_color);
+
+        // 3. API colors list returns json with registered colors
+        $apiResponse = $this->getJson(route('orders.colors.index'));
+        $apiResponse->assertStatus(200);
+        $apiResponse->assertJsonFragment(['name' => 'Dark Maroon']);
+        $apiResponse->assertJsonFragment(['name' => 'Pale Cream']);
+
+        // 4. Delete custom color
+        $deleteResponse = $this->delete(route('orders.colors.destroy', $lightColor));
+        $deleteResponse->assertRedirect();
+        $this->assertDatabaseMissing('colors', ['id' => $lightColor->id]);
+    }
+
+    /**
+     * Test Sale Orders Color Quick-Add Buttons and Manage Colors Modal
+     */
+    public function test_sale_orders_color_buttons_and_modal(): void
+    {
+        // Index view has Manage Colors modal trigger
+        $indexResponse = $this->get(route('orders.index'));
+        $indexResponse->assertStatus(200);
+        $indexResponse->assertSee('Add / Manage Colors');
+        $indexResponse->assertSee('manageColorsModal');
+        $indexResponse->assertSee('newColorPickerInput');
+
+        // Create view has Quick Add Color palette buttons
+        $createResponse = $this->get(route('orders.create'));
+        $createResponse->assertStatus(200);
+        $createResponse->assertSee('quick-add-color-btn');
+        $createResponse->assertSee('Quick Add Color Line:');
+        $createResponse->assertSee('manageColorsModal');
+        $createResponse->assertSee('data-color="Sage Green"', false);
+        $createResponse->assertSee('data-color="Black"', false);
+    }
 }
+

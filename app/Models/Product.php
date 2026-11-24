@@ -46,11 +46,29 @@ class Product extends Model
      */
     public function getTitleAttribute(): string
     {
-        $categoryName = $this->category ? $this->category->name : 'Category';
+        $categoryName = $this->category ? $this->category->name : 'Product';
+
+        // For Bee Comfort products without product code, return purely the simple title
+        if ($this->parent_category === 'Bee Comfort' && empty($this->product_code)) {
+            return $categoryName;
+        }
+
+        if (empty($this->product_code) && empty($this->dozen_id)) {
+            return $categoryName;
+        }
+
         $dozenLabel = $this->dozen ? $this->dozen->label : '12 pieces';
         $code = $this->product_code ?? '';
 
-        return "{$categoryName} ({$dozenLabel}) {$code}";
+        $parts = [];
+        if ($dozenLabel) {
+            $parts[] = "({$dozenLabel})";
+        }
+        if ($code) {
+            $parts[] = $code;
+        }
+
+        return trim("{$categoryName} " . implode(' ', $parts));
     }
 
     /**

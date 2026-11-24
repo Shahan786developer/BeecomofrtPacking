@@ -235,7 +235,50 @@ class CashReceiptAndCustomerBarcodeTest extends TestCase
         $response->assertSee('PREVIOUS:');
         $response->assertSee('RECEIVED:');
         $response->assertSee('BALANCE:');
+        $response->assertSee('crv-fin-table');
+        $response->assertSee('crv-row-balance');
         $response->assertSee('THANK YOU');
-        $response->assertSee('E-mail:');
+        $response->assertDontSee('E-mail:');
+        $response->assertDontSee('EXPORT QUALITY');
+        $response->assertDontSee('Complete Range of Feminine Inner Wear');
+        $response->assertDontSee($this->customer->phone);
+    }
+
+    /**
+     * 6. CRV creation buttons and customer dropdown format without pending due
+     */
+    public function test_crv_creation_buttons_and_customer_dropdown(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        $response = $this->get(route('receipts.create'));
+        $response->assertStatus(200);
+        $response->assertSee('Save &amp; Exit', false);
+        $response->assertSee('Save &amp; Print', false);
+        $response->assertDontSee('[Pending Due:');
+
+        // Test Save & Exit redirects to index
+        $postExit = $this->post(route('receipts.store'), [
+            'customer_id' => $this->customer->id,
+            'voucher_no' => 'CRV-BTN-001',
+            'payment_date' => Carbon::today()->toDateString(),
+            'amount' => 500.00,
+            'payment_method' => 'cash',
+            'action' => 'save_and_exit',
+        ]);
+        $postExit->assertRedirect(route('receipts.index'));
+
+        // Test Save & Print redirects to receipts.print
+        $postPrint = $this->post(route('receipts.store'), [
+            'customer_id' => $this->customer->id,
+            'voucher_no' => 'CRV-BTN-002',
+            'payment_date' => Carbon::today()->toDateString(),
+            'amount' => 1000.00,
+            'payment_method' => 'cash',
+            'action' => 'save_and_print',
+        ]);
+        $createdReceipt = CashReceipt::where('voucher_no', 'CRV-BTN-002')->first();
+        $this->assertNotNull($createdReceipt);
+        $postPrint->assertRedirect(route('receipts.print', $createdReceipt));
     }
 }

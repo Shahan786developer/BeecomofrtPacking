@@ -67,13 +67,29 @@ class BarcodeController extends Controller
         $validated = $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'quantity' => 'required|integer|min:1|max:1000',
+            'barcode_code' => 'nullable|string|max:50',
+            'show_row1' => 'nullable|boolean',
+            'show_row2' => 'nullable|boolean',
+            'show_row3' => 'nullable|boolean',
         ]);
 
         $customer = Customer::findOrFail($validated['customer_id']);
         $config = BarcodeConfiguration::getActive();
         $quantity = (int) $validated['quantity'];
+        $barcodeCode = !empty($validated['barcode_code']) ? trim($validated['barcode_code']) : $customer->formatted_code;
+        $showRow1 = $request->boolean('show_row1');
+        $showRow2 = $request->boolean('show_row2');
+        $showRow3 = $request->boolean('show_row3');
 
-        return view('barcode.customer_print', compact('customer', 'config', 'quantity'));
+        return view('barcode.customer_print', compact(
+            'customer',
+            'config',
+            'quantity',
+            'barcodeCode',
+            'showRow1',
+            'showRow2',
+            'showRow3'
+        ));
     }
 
     public function settings()

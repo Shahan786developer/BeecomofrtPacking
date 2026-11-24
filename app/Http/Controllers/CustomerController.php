@@ -3,14 +3,28 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class CustomerController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Customer::withCount(['sales', 'returns']);
+        $currentUser = Auth::user();
+        $isSuperAdmin = $currentUser->isSuperAdmin();
+
+        $query = Customer::with(['user'])->withCount(['sales', 'returns']);
+
+        // Scope to user if not Super Admin
+        if (!$isSuperAdmin) {
+            $query->where('user_id', $currentUser->id);
+        } else {
+            if ($request->filled('user_id') && $request->user_id !== 'all') {
+                $query->where('user_id', $request->user_id);
+            }
+        }
 
         if ($search = $request->input('search')) {
             $query->where(function ($q) use ($search) {
@@ -35,13 +49,15 @@ class CustomerController extends Controller
         }
 
         $customers = $query->orderBy('name')->paginate($perPage)->withQueryString();
+        $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
 
-        return view('customers.index', compact('customers', 'search', 'perPage'));
+        return view('customers.index', compact('customers', 'search', 'perPage', 'users'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'user_id' => 'nullable|exists:users,id',
             'name' => 'required|string|max:150',
             'code' => 'nullable|string|max:50',
             'owner_name' => 'nullable|string|max:150',
@@ -55,7 +71,12 @@ class CustomerController extends Controller
             'ntn' => 'nullable|string|max:50',
             'strn' => 'nullable|string|max:50',
             'credit_days' => 'nullable|integer|in:7,15,30',
+            'credit_day' => 'nullable|string|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',
         ]);
+
+        if (empty($validated['user_id']) && !Auth::user()->isSuperAdmin()) {
+            $validated['user_id'] = Auth::id();
+        }
 
         $customer = Customer::create($validated);
 
@@ -74,6 +95,7 @@ class CustomerController extends Controller
     public function update(Request $request, Customer $customer)
     {
         $validated = $request->validate([
+            'user_id' => 'nullable|exists:users,id',
             'name' => 'required|string|max:150',
             'code' => 'nullable|string|max:50',
             'owner_name' => 'nullable|string|max:150',
@@ -87,7 +109,13 @@ class CustomerController extends Controller
             'ntn' => 'nullable|string|max:50',
             'strn' => 'nullable|string|max:50',
             'credit_days' => 'nullable|integer|in:7,15,30',
+            'credit_day' => 'nullable|string|in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday',
         ]);
+
+        if ($request->has('restore_default') && $request->restore_default == '1') {
+            $customer->is_default_dismissed = false;
+            $customer->default_dismissed_at = null;
+        }
 
         $customer->update($validated);
 
@@ -101,11 +129,24 @@ class CustomerController extends Controller
      */
     public function defaultList(Request $request)
     {
+        $currentUser = Auth::user();
+        $isSuperAdmin = $currentUser->isSuperAdmin();
+
         $tab = $request->input('tab', 'all');
         $search = $request->input('search');
 
         $query = Customer::whereIn('credit_days', [7, 15, 30])
-            ->with(['sales', 'returns', 'cashReceipts']);
+            ->where('is_default_dismissed', false)
+            ->with(['sales', 'returns', 'cashReceipts', 'user']);
+
+        // Scope by user if not Super Admin
+        if (!$isSuperAdmin) {
+            $query->where('user_id', $currentUser->id);
+        } else {
+            if ($request->filled('user_id') && $request->user_id !== 'all') {
+                $query->where('user_id', $request->user_id);
+            }
+        }
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -131,6 +172,7 @@ class CustomerController extends Controller
                     'customer' => $customer,
                     'info' => $info,
                     'credit_days' => (int) $customer->credit_days,
+                    'credit_day' => $customer->credit_day,
                     'balance_due' => $info['total_balance_due'],
                     'days_elapsed' => $info['days_elapsed'],
                     'overdue_days' => $info['overdue_days'],
@@ -163,8 +205,27 @@ class CustomerController extends Controller
         }
 
         $filteredDefaulters = $filteredDefaulters->sortByDesc('overdue_days')->values();
+        $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
+        $userId = $request->input('user_id');
 
-        return view('customers.default_list', compact('filteredDefaulters', 'stats', 'tab', 'search'));
+        return view('customers.default_list', compact('filteredDefaulters', 'stats', 'tab', 'search', 'users', 'userId'));
+    }
+
+    /**
+     * Super Admin removes / dismisses a customer from the default list
+     */
+    public function dismissFromDefaultList(Customer $customer)
+    {
+        if (!Auth::user()->isSuperAdmin()) {
+            abort(403, 'Only Super Admin can remove customers from the Default List.');
+        }
+
+        $customer->update([
+            'is_default_dismissed' => true,
+            'default_dismissed_at' => now(),
+        ]);
+
+        return back()->with('success', "Customer '{$customer->name}' has been removed from the Default List.");
     }
 
     public function destroy(Customer $customer)

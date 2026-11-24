@@ -317,4 +317,287 @@ class CustomerDefaultListTest extends TestCase
         $resNotFound->assertStatus(200);
         $resNotFound->assertDontSee('Searchable Textile Mill');
     }
+
+    /**
+     * 5. Test customer registration with credit_day and user assignment
+     */
+    public function test_customer_registration_and_update_with_credit_day_and_user(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // Super Admin registers customer assigned to staffUser with Monday recovery
+        $response = $this->post(route('customers.store'), [
+            'name' => 'Faisal Fabrics',
+            'owner_name' => 'Faisal Mehmood',
+            'phone' => '03001239988',
+            'city' => 'Gujranwala',
+            'credit_days' => 7,
+            'credit_day' => 'Monday',
+            'user_id' => $this->staffUser->id,
+        ]);
+        $response->assertRedirect(route('customers.index'));
+
+        $this->assertDatabaseHas('customers', [
+            'name' => 'Faisal Fabrics',
+            'credit_days' => 7,
+            'credit_day' => 'Monday',
+            'user_id' => $this->staffUser->id,
+            'is_default_dismissed' => false,
+        ]);
+
+        $customer = Customer::where('name', 'Faisal Fabrics')->first();
+        $this->assertEquals($this->staffUser->id, $customer->user_id);
+        $this->assertEquals('Monday', $customer->credit_day);
+
+        // Update customer credit_day and assigned user
+        $this->put(route('customers.update', $customer), [
+            'name' => 'Faisal Fabrics Updated',
+            'credit_days' => 15,
+            'credit_day' => 'Thursday',
+            'user_id' => $this->superAdmin->id,
+        ]);
+        $customer->refresh();
+        $this->assertEquals('Faisal Fabrics Updated', $customer->name);
+        $this->assertEquals(15, $customer->credit_days);
+        $this->assertEquals('Thursday', $customer->credit_day);
+        $this->assertEquals($this->superAdmin->id, $customer->user_id);
+
+        // Non-superadmin registering a customer defaults user_id to themselves
+        UserPermission::create([
+            'user_id' => $this->staffUser->id,
+            'module' => 'customers',
+            'can_create' => true,
+            'can_read' => true,
+            'can_update' => true,
+            'can_delete' => false,
+            'can_print' => true,
+        ]);
+
+        $this->actingAs($this->staffUser);
+        $this->post(route('customers.store'), [
+            'name' => 'Salesman Own Customer',
+            'phone' => '03124455667',
+            'credit_days' => 7,
+            'credit_day' => 'Wednesday',
+        ]);
+
+        $this->assertDatabaseHas('customers', [
+            'name' => 'Salesman Own Customer',
+            'user_id' => $this->staffUser->id,
+            'credit_day' => 'Wednesday',
+        ]);
+    }
+
+    /**
+     * 6. Test Weekly Recovery Day timing:
+     * Customer has all of designated day to pay; only past midnight (12:00 AM) does overdue trigger.
+     */
+    public function test_default_list_weekly_recovery_day_timing(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // Fixed Sunday: 2026-11-01
+        $saleDate = Carbon::parse('2026-11-01 10:00:00'); // Sunday
+
+        $customer = Customer::create([
+            'name' => 'Sunday Market Shop',
+            'phone' => '03009998877',
+            'credit_days' => 7,
+            'credit_day' => 'Monday',
+        ]);
+
+        Sale::create([
+            'user_id' => $this->superAdmin->id,
+            'customer_id' => $customer->id,
+            'invoice_no' => 'BC-SIN-TIME-1',
+            'bill_type' => 'bee_comfort',
+            'invoice_date' => $saleDate->toDateString(),
+            'subtotal' => 20000,
+            'discount' => 0,
+            'total_amount' => 20000,
+        ]);
+
+        // Next Monday after 7 days from Sunday Nov 01:
+        // Nov 01 + 7 days = Nov 08 (Sunday). Next 'Monday' is Nov 09.
+        $calc = $customer->calculateDueDateAndOverdue($saleDate->toDateString());
+        $this->assertEquals('2026-11-09', $calc['due_date']->toDateString());
+
+        // During Monday (e.g., Nov 09, 14:00:00) -> customer is NOT overdue
+        Carbon::setTestNow(Carbon::parse('2026-11-09 14:00:00'));
+        $mondayStatus = $customer->calculateDueDateAndOverdue($saleDate->toDateString());
+        $this->assertFalse($mondayStatus['is_overdue'], 'Customer should NOT be overdue on Monday during business day');
+        $this->assertEquals(0, $mondayStatus['overdue_days']);
+
+        // Past midnight into Tuesday (Nov 10, 00:00:01) -> customer IS overdue by 1 day
+        Carbon::setTestNow(Carbon::parse('2026-11-10 00:00:01'));
+        $tuesdayStatus = $customer->calculateDueDateAndOverdue($saleDate->toDateString());
+        $this->assertTrue($tuesdayStatus['is_overdue'], 'Customer must be overdue at midnight after Monday completes');
+        $this->assertEquals(1, $tuesdayStatus['overdue_days']);
+
+        // Check appearance on default list at Tuesday 00:01
+        $res = $this->get(route('customers.default-list'));
+        $res->assertStatus(200);
+        $res->assertSee('Sunday Market Shop');
+        $res->assertSee('Monday');
+
+        Carbon::setTestNow(); // Reset time travel
+    }
+
+    /**
+     * 7. Test User filtering on Default List & Salesman scoping
+     */
+    public function test_default_list_user_filtering_and_scoping(): void
+    {
+        $salesman2 = User::create([
+            'name' => 'Second Salesman',
+            'phone1' => '03001234567',
+            'password' => bcrypt('password123'),
+            'role' => 'user',
+            'is_active' => true,
+        ]);
+
+        // Customer 1 assigned to staffUser
+        $cust1 = Customer::create([
+            'name' => 'Cust 1 For StaffUser',
+            'phone' => '03001110001',
+            'credit_days' => 7,
+            'user_id' => $this->staffUser->id,
+        ]);
+        Sale::create([
+            'user_id' => $this->superAdmin->id,
+            'customer_id' => $cust1->id,
+            'invoice_no' => 'BC-SIN-FLT-1',
+            'bill_type' => 'bee_comfort',
+            'invoice_date' => Carbon::today()->subDays(10)->toDateString(),
+            'subtotal' => 10000,
+            'discount' => 0,
+            'total_amount' => 10000,
+        ]);
+
+        // Customer 2 assigned to salesman2
+        $cust2 = Customer::create([
+            'name' => 'Cust 2 For Salesman2',
+            'phone' => '03001110002',
+            'credit_days' => 7,
+            'user_id' => $salesman2->id,
+        ]);
+        Sale::create([
+            'user_id' => $this->superAdmin->id,
+            'customer_id' => $cust2->id,
+            'invoice_no' => 'BC-SIN-FLT-2',
+            'bill_type' => 'bee_comfort',
+            'invoice_date' => Carbon::today()->subDays(10)->toDateString(),
+            'subtotal' => 15000,
+            'discount' => 0,
+            'total_amount' => 15000,
+        ]);
+
+        // Super Admin sees both
+        $this->actingAs($this->superAdmin);
+        $resAll = $this->get(route('customers.default-list'));
+        $resAll->assertSee('Cust 1 For StaffUser');
+        $resAll->assertSee('Cust 2 For Salesman2');
+
+        // Super Admin filters by staffUser
+        $resFilter1 = $this->get(route('customers.default-list', ['user_id' => $this->staffUser->id]));
+        $resFilter1->assertSee('Cust 1 For StaffUser');
+        $resFilter1->assertDontSee('Cust 2 For Salesman2');
+
+        // Super Admin filters by salesman2
+        $resFilter2 = $this->get(route('customers.default-list', ['user_id' => $salesman2->id]));
+        $resFilter2->assertSee('Cust 2 For Salesman2');
+        $resFilter2->assertDontSee('Cust 1 For StaffUser');
+
+        // Salesman (staffUser) logs in -> only sees their assigned customer
+        UserPermission::create([
+            'user_id' => $this->staffUser->id,
+            'module' => 'customers',
+            'can_create' => true,
+            'can_read' => true,
+            'can_update' => true,
+            'can_delete' => false,
+            'can_print' => true,
+        ]);
+
+        $this->actingAs($this->staffUser);
+        $resStaff = $this->get(route('customers.default-list'));
+        $resStaff->assertStatus(200);
+        $resStaff->assertSee('Cust 1 For StaffUser');
+        $resStaff->assertDontSee('Cust 2 For Salesman2');
+    }
+
+    /**
+     * 8. Test Super Admin can dismiss/remove customer from default list
+     */
+    public function test_super_admin_can_dismiss_customer_from_default_list(): void
+    {
+        $customer = Customer::create([
+            'name' => 'Dismissible Defaulter',
+            'phone' => '03009991122',
+            'credit_days' => 7,
+            'is_default_dismissed' => false,
+        ]);
+
+        Sale::create([
+            'user_id' => $this->superAdmin->id,
+            'customer_id' => $customer->id,
+            'invoice_no' => 'BC-SIN-DISM-1',
+            'bill_type' => 'bee_comfort',
+            'invoice_date' => Carbon::today()->subDays(12)->toDateString(),
+            'subtotal' => 18000,
+            'discount' => 0,
+            'total_amount' => 18000,
+        ]);
+
+        // Customer is visible in default list
+        $this->actingAs($this->superAdmin);
+        $resBefore = $this->get(route('customers.default-list'));
+        $resBefore->assertSee('Dismissible Defaulter');
+
+        // Non-superadmin cannot dismiss
+        UserPermission::create([
+            'user_id' => $this->staffUser->id,
+            'module' => 'customers',
+            'can_create' => true,
+            'can_read' => true,
+            'can_update' => true,
+            'can_delete' => true,
+            'can_print' => true,
+        ]);
+
+        $this->actingAs($this->staffUser);
+        $resForbidden = $this->delete(route('customers.dismiss-default', $customer));
+        $resForbidden->assertStatus(403);
+
+        // Super Admin dismisses customer
+        $this->actingAs($this->superAdmin);
+        $resDismiss = $this->delete(route('customers.dismiss-default', $customer));
+        $resDismiss->assertRedirect();
+
+        $customer->refresh();
+        $this->assertTrue($customer->is_default_dismissed);
+        $this->assertNotNull($customer->default_dismissed_at);
+
+        // Customer no longer appears in default list
+        session()->forget('success');
+        $resAfter = $this->get(route('customers.default-list'));
+        $resAfter->assertDontSee('Dismissible Defaulter');
+        $resAfter->assertDontSee(route('customers.ledger', $customer));
+
+        // Super Admin can restore default tracking via update
+        $resRestore = $this->put(route('customers.update', $customer), [
+            'name' => 'Dismissible Defaulter',
+            'credit_days' => 7,
+            'restore_default' => '1',
+        ]);
+        $resRestore->assertRedirect(route('customers.index'));
+
+        $customer->refresh();
+        $this->assertFalse($customer->is_default_dismissed);
+        $this->assertNull($customer->default_dismissed_at);
+
+        // Appears back in default list
+        $resRestored = $this->get(route('customers.default-list'));
+        $resRestored->assertSee('Dismissible Defaulter');
+    }
 }

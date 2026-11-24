@@ -286,6 +286,22 @@
                         </select>
                     </div>
                     <div class="col-12 col-sm-6">
+                        <label class="form-label small fw-bold text-secondary text-uppercase mb-1">Recovery Day</label>
+                        <select id="modal_cust_credit_day" class="form-select form-select-sm">
+                            <option value="">None / Any Day</option>
+                            <option value="Monday">Monday</option>
+                            <option value="Tuesday">Tuesday</option>
+                            <option value="Wednesday">Wednesday</option>
+                            <option value="Thursday">Thursday</option>
+                            <option value="Friday">Friday</option>
+                            <option value="Saturday">Saturday</option>
+                            <option value="Sunday">Sunday</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-12">
                         <label class="form-label small fw-bold text-secondary text-uppercase mb-1">Physical Address</label>
                         <input type="text" id="modal_cust_address" placeholder="Physical shop or billing address" class="form-control form-control-sm">
                     </div>
@@ -583,6 +599,8 @@
         const addr = document.getElementById('modal_cust_address').value.trim();
         const creditDaysEl = document.getElementById('modal_cust_credit_days');
         const creditDays = creditDaysEl ? creditDaysEl.value : null;
+        const creditDayEl = document.getElementById('modal_cust_credit_day');
+        const creditDay = creditDayEl ? creditDayEl.value : null;
 
         if (!name) {
             alert('Customer name is required.');
@@ -603,6 +621,7 @@
                 city: city,
                 address: addr,
                 credit_days: creditDays ? parseInt(creditDays) : null,
+                credit_day: creditDay || null,
             })
         })
         .then(r => r.json())

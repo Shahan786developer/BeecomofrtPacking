@@ -165,7 +165,7 @@
                 <ul class="nav nav-pills gap-1">
                     <li class="nav-item">
                         <a class="nav-link py-1.5 px-3 fw-semibold {{ $tab === 'all' ? 'active bg-danger shadow-sm' : 'text-dark' }}" 
-                           href="{{ route('customers.default-list', ['tab' => 'all', 'search' => $search]) }}">
+                           href="{{ route('customers.default-list', array_filter(['tab' => 'all', 'search' => $search, 'user_id' => $userId])) }}">
                             <i class="bi bi-list-check me-1"></i> All Defaulters
                             <span class="badge {{ $tab === 'all' ? 'bg-white text-danger' : 'bg-light text-secondary border' }} ms-1">
                                 {{ $stats['all']['count'] }}
@@ -174,7 +174,7 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link py-1.5 px-3 fw-semibold {{ $tab === '7' ? 'active bg-warning text-dark shadow-sm' : 'text-dark' }}" 
-                           href="{{ route('customers.default-list', ['tab' => '7', 'search' => $search]) }}">
+                           href="{{ route('customers.default-list', array_filter(['tab' => '7', 'search' => $search, 'user_id' => $userId])) }}">
                             <i class="bi bi-clock-history me-1"></i> 7 Days Recovery
                             <span class="badge {{ $tab === '7' ? 'bg-dark text-white' : 'bg-light text-secondary border' }} ms-1">
                                 {{ $stats['7']['count'] }}
@@ -183,7 +183,7 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link py-1.5 px-3 fw-semibold {{ $tab === '15' ? 'active bg-primary shadow-sm' : 'text-dark' }}" 
-                           href="{{ route('customers.default-list', ['tab' => '15', 'search' => $search]) }}">
+                           href="{{ route('customers.default-list', array_filter(['tab' => '15', 'search' => $search, 'user_id' => $userId])) }}">
                             <i class="bi bi-calendar2-week me-1"></i> 15 Days Recovery
                             <span class="badge {{ $tab === '15' ? 'bg-white text-primary' : 'bg-light text-secondary border' }} ms-1">
                                 {{ $stats['15']['count'] }}
@@ -192,7 +192,7 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link py-1.5 px-3 fw-semibold {{ $tab === '30' ? 'active bg-info text-white shadow-sm' : 'text-dark' }}" 
-                           href="{{ route('customers.default-list', ['tab' => '30', 'search' => $search]) }}">
+                           href="{{ route('customers.default-list', array_filter(['tab' => '30', 'search' => $search, 'user_id' => $userId])) }}">
                             <i class="bi bi-calendar-month me-1"></i> 30 Days Recovery
                             <span class="badge {{ $tab === '30' ? 'bg-white text-info' : 'bg-light text-secondary border' }} ms-1">
                                 {{ $stats['30']['count'] }}
@@ -201,17 +201,29 @@
                     </li>
                 </ul>
 
-                <!-- Search Input -->
-                <form method="GET" action="{{ route('customers.default-list') }}" class="d-flex align-items-center gap-2">
+                <!-- Search & Filter Form -->
+                <form method="GET" action="{{ route('customers.default-list') }}" class="d-flex flex-wrap align-items-center gap-2">
                     <input type="hidden" name="tab" value="{{ $tab }}">
+                    @if(Auth::user()->isSuperAdmin() && $users->isNotEmpty())
+                        <div style="min-width: 170px;">
+                            <select name="user_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                                <option value="">All Salesmen / Users</option>
+                                @foreach($users as $u)
+                                    <option value="{{ $u->id }}" {{ (string)$userId === (string)$u->id ? 'selected' : '' }}>
+                                        {{ $u->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0 text-secondary">
                             <i class="bi bi-search"></i>
                         </span>
-                        <input type="text" name="search" value="{{ $search ?? '' }}" class="form-control border-start-0 ps-0" placeholder="Search customer, owner, phone, city..." style="min-width: 240px;">
+                        <input type="text" name="search" value="{{ $search ?? '' }}" class="form-control border-start-0 ps-0" placeholder="Search customer, owner, phone, city..." style="min-width: 220px;">
                     </div>
-                    <button type="submit" class="btn btn-sm btn-primary px-3">Search</button>
-                    @if(!empty($search))
+                    <button type="submit" class="btn btn-sm btn-primary px-3">Filter</button>
+                    @if(!empty($search) || !empty($userId))
                         <a href="{{ route('customers.default-list', ['tab' => $tab]) }}" class="btn btn-sm btn-outline-secondary">Clear</a>
                     @endif
                 </form>
@@ -272,6 +284,11 @@
                                     {{ $c->name }}
                                     <span class="badge bg-light text-secondary border font-monospace ms-1">{{ $c->formatted_code }}</span>
                                 </a>
+                                @if($c->user)
+                                    <span class="badge bg-info-subtle text-info border border-info-subtle small mt-0.5" title="Assigned Salesman / User">
+                                        <i class="bi bi-person-badge me-1"></i>{{ $c->user->name }}
+                                    </span>
+                                @endif
                                 @if($c->city)
                                     <span class="small text-muted d-block mt-0.5">
                                         <i class="bi bi-geo-alt me-1"></i>{{ $c->city }}
@@ -325,6 +342,11 @@
                                         {{ $item['credit_days'] }} Days
                                     </span>
                                 @endif
+                                @if(!empty($item['credit_day']))
+                                    <span class="badge bg-light text-dark border font-monospace px-2 py-0.5 d-block mt-1 small" title="Weekly Recovery Day">
+                                        <i class="bi bi-calendar-event me-1"></i>{{ $item['credit_day'] }}
+                                    </span>
+                                @endif
                             </td>
                             <td class="py-3 small">
                                 <div class="fw-bold text-dark">
@@ -371,6 +393,16 @@
                                     <a href="{{ route('customers.print-statement', $c) }}" class="btn btn-sm btn-outline-secondary" target="_blank" title="Print Customer Statement">
                                         <i class="bi bi-printer"></i>
                                     </a>
+                                    <!-- Remove from Default List (Super Admin only) -->
+                                    @if(Auth::user()->isSuperAdmin())
+                                    <form action="{{ route('customers.dismiss-default', $c) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to remove {{ addslashes($c->name) }} from the Default List?');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove / Dismiss from Default List (Super Admin only)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>

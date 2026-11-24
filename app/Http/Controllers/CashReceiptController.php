@@ -130,6 +130,11 @@ class CashReceiptController extends Controller
 
         $remainingBalance = number_format($customer->balance_due, 2);
 
+        if ($request->input('action') === 'save_and_print') {
+            return redirect()->route('receipts.print', $receipt)
+                ->with('success', "Payment {$receipt->voucher_no} (Rs. " . number_format($receipt->amount, 2) . ") recorded for {$customer->name}. Remaining Balance: Rs. {$remainingBalance}");
+        }
+
         // Redirect back to customer's ledger or receipt index with clear remaining balance notification
         if ($request->input('redirect_to') === 'customer_ledger') {
             return redirect()->route('customers.ledger', $customer)

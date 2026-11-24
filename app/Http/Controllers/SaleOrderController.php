@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\Color;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\SaleOrder;
@@ -75,6 +76,7 @@ class SaleOrderController extends Controller
         $customers = Customer::orderBy('name')->get();
         $recentOrderNos = (clone $allOrdersQuery)->orderByDesc('id')->take(30)->pluck('order_no');
         $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
+        $colors = Color::getAllOrdered();
 
         return view('orders.index', compact(
             'orders',
@@ -84,7 +86,8 @@ class SaleOrderController extends Controller
             'totalPiecesBooked',
             'pendingCount',
             'completedCount',
-            'users'
+            'users',
+            'colors'
         ));
     }
 
@@ -127,36 +130,38 @@ class SaleOrderController extends Controller
             $categoryNames
         ))));
 
-        // Color options (HTML default dropdown)
-        $availableColors = [
-            'Black',
-            'Skin',
-            'White',
-            'Mehroon',
-            'Baby Pink',
-            'Grey',
-            'Pink',
-            'Red',
-            'Royal Blue',
-            'Champagne',
-            'Charcoal Grey',
-            'Dark Pink',
-            'Dusty Rose',
-            'Ivory',
-            'Navy',
-            'Nude Beige',
-            'Purple',
-            'Sage Green',
-        ];
+        // Color palette & dropdown options from database
+        $colorPalette = Color::getAllOrdered();
+        if ($colorPalette->isEmpty()) {
+            $availableColors = [
+                'Black', 'Skin', 'White', 'Mehroon', 'Baby Pink', 'Grey',
+                'Pink', 'Red', 'Royal Blue', 'Champagne', 'Charcoal Grey',
+                'Dark Pink', 'Dusty Rose', 'Ivory', 'Navy', 'Nude Beige',
+                'Purple', 'Sage Green',
+            ];
+        } else {
+            $availableColors = $colorPalette->pluck('name')->toArray();
+        }
 
         // Cup options
         $cupOptions = ['B', 'C', 'D', 'DD'];
+
+        $colorPaletteJson = $colorPalette->map(function ($c) {
+            return [
+                'id' => $c->id,
+                'name' => $c->name,
+                'color_code' => $c->color_code,
+                'text_color' => $c->text_color,
+            ];
+        })->values()->toArray();
 
         return view('orders.create', compact(
             'nextOrderNo',
             'customers',
             'availableArticles',
             'availableColors',
+            'colorPalette',
+            'colorPaletteJson',
             'cupOptions'
         ));
     }
@@ -318,28 +323,29 @@ class SaleOrderController extends Controller
             $categoryNames
         ))));
 
-        $availableColors = [
-            'Black',
-            'Skin',
-            'White',
-            'Mehroon',
-            'Baby Pink',
-            'Grey',
-            'Pink',
-            'Red',
-            'Royal Blue',
-            'Champagne',
-            'Charcoal Grey',
-            'Dark Pink',
-            'Dusty Rose',
-            'Ivory',
-            'Navy',
-            'Nude Beige',
-            'Purple',
-            'Sage Green',
-        ];
+        // Color palette & dropdown options from database
+        $colorPalette = Color::getAllOrdered();
+        if ($colorPalette->isEmpty()) {
+            $availableColors = [
+                'Black', 'Skin', 'White', 'Mehroon', 'Baby Pink', 'Grey',
+                'Pink', 'Red', 'Royal Blue', 'Champagne', 'Charcoal Grey',
+                'Dark Pink', 'Dusty Rose', 'Ivory', 'Navy', 'Nude Beige',
+                'Purple', 'Sage Green',
+            ];
+        } else {
+            $availableColors = $colorPalette->pluck('name')->toArray();
+        }
 
         $cupOptions = ['B', 'C', 'D', 'DD'];
+
+        $colorPaletteJson = $colorPalette->map(function ($c) {
+            return [
+                'id' => $c->id,
+                'name' => $c->name,
+                'color_code' => $c->color_code,
+                'text_color' => $c->text_color,
+            ];
+        })->values()->toArray();
 
         // Group existing items by article name
         $groupedArticles = [];
@@ -352,6 +358,8 @@ class SaleOrderController extends Controller
             'customers',
             'availableArticles',
             'availableColors',
+            'colorPalette',
+            'colorPaletteJson',
             'cupOptions',
             'groupedArticles'
         ));

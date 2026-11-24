@@ -155,6 +155,21 @@
         background-color: #0060df !important;
         color: #ffffff !important;
     }
+
+    /* Color Quick-Add Buttons Palette */
+    .quick-add-color-btn {
+        transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+        cursor: pointer;
+        user-select: none;
+    }
+    .quick-add-color-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22) !important;
+        filter: brightness(1.05);
+    }
+    .quick-add-color-btn:active {
+        transform: translateY(0);
+    }
 </style>
 @endpush
 
@@ -386,11 +401,33 @@
                     </div>
                 </div>
 
-                <!-- Centered Teal + Add Row Button -->
-                <div class="text-center my-3">
-                    <button type="button" class="btn text-white px-4 py-1.5 fw-bold add-color-row-btn" style="background-color: #0d9488; border: none; border-radius: 6px;">
-                        <i class="bi bi-plus me-1"></i> Add Row
-                    </button>
+                <!-- Quick Add Row by Color Palette -->
+                <div class="p-3 my-3 bg-light-subtle rounded-3 border">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="small fw-bold text-dark d-flex align-items-center gap-1.5">
+                            <i class="bi bi-palette-fill text-primary"></i>
+                            <span>Quick Add Color Line:</span>
+                            <span class="text-secondary fw-normal fs-8">(Click any color button to add row with Cup 'B')</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5 fs-8 fw-semibold add-blank-row-btn" title="Add blank row">
+                                <i class="bi bi-plus-lg me-1"></i> + Blank Row
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5 fs-8 fw-semibold" data-bs-toggle="modal" data-bs-target="#manageColorsModal" title="Manage or register new colors">
+                                <i class="bi bi-palette2 me-1"></i> Colors
+                            </button>
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1.5 color-buttons-palette">
+                        @foreach($colorPalette as $c)
+                            <button type="button" 
+                                    class="btn btn-sm fw-bold px-2.5 py-1 quick-add-color-btn shadow-xs" 
+                                    data-color="{{ $c->name }}" 
+                                    style="background-color: {{ $c->color_code }}; color: {{ $c->text_color }}; border: 1px solid rgba(0,0,0,0.18); border-radius: 6px; font-size: 0.8rem;">
+                                {{ $c->name }}
+                            </button>
+                        @endforeach
+                    </div>
                 </div>
 
                 <!-- Article Total Bottom Bar -->
@@ -435,6 +472,8 @@
 </form>
 
 @include('components.customer-barcode-scanner')
+@php $colors = $colorPalette; @endphp
+@include('orders._color_modal')
 @endsection
 
 @push('scripts')
@@ -446,8 +485,46 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Default arrays from backend
     const defaultColors = @json($availableColors);
+    const colorPalette = @json($colorPaletteJson ?? []);
     const cupOptions = @json($cupOptions);
     const availableArticles = @json($availableArticles);
+
+    // Dynamic Color Palette Builder
+    function renderColorPaletteHtml() {
+        let btns = '';
+        colorPalette.forEach(c => {
+            btns += `
+                <button type="button" 
+                        class="btn btn-sm fw-bold px-2.5 py-1 quick-add-color-btn shadow-xs" 
+                        data-color="${c.name}" 
+                        style="background-color: ${c.color_code}; color: ${c.text_color}; border: 1px solid rgba(0,0,0,0.18); border-radius: 6px; font-size: 0.8rem;">
+                    ${c.name}
+                </button>
+            `;
+        });
+        return `
+            <div class="p-3 my-3 bg-light-subtle rounded-3 border">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="small fw-bold text-dark d-flex align-items-center gap-1.5">
+                        <i class="bi bi-palette-fill text-primary"></i>
+                        <span>Quick Add Color Line:</span>
+                        <span class="text-secondary fw-normal fs-8">(Click any color button to add row with Cup 'B')</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-1 px-2.5 fs-8 fw-semibold add-blank-row-btn" title="Add blank row">
+                            <i class="bi bi-plus-lg me-1"></i> + Blank Row
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2.5 fs-8 fw-semibold" data-bs-toggle="modal" data-bs-target="#manageColorsModal" title="Manage or register new colors">
+                            <i class="bi bi-palette2 me-1"></i> Colors
+                        </button>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-1.5 color-buttons-palette">
+                    ${btns}
+                </div>
+            </div>
+        `;
+    }
 
     // Safe TomSelect Initializer
     function safeInitTomSelect(selectEl, placeholderText = "Select an article") {
@@ -640,11 +717,34 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Unified click delegation for all buttons
     document.addEventListener('click', function (e) {
-        // 1. Add Row Button (+ Add Row)
-        const addColorBtn = e.target.closest('.add-color-row-btn');
-        if (addColorBtn) {
+        // 1. Quick Add Color Button (Click on specific color to add row with Cup 'B')
+        const quickAddBtn = e.target.closest('.quick-add-color-btn');
+        if (quickAddBtn) {
             e.preventDefault();
-            const artBlock = addColorBtn.closest('.article-block');
+            const chosenColor = quickAddBtn.dataset.color;
+            const artBlock = quickAddBtn.closest('.article-block');
+            const rowsList = artBlock.querySelector('.article-rows-list');
+            const artIdx = artBlock.dataset.articleIndex;
+            const nextRowIdx = rowsList.querySelectorAll('.item-row').length;
+
+            const newRow = createRowElement(artIdx, nextRowIdx, chosenColor, 'B');
+            rowsList.appendChild(newRow);
+            recalculateAll();
+
+            // Auto-focus on first size input (32) for instant typing
+            const firstSizeInput = newRow.querySelector('input[name*="[size_32]"]');
+            if (firstSizeInput) {
+                firstSizeInput.focus();
+                firstSizeInput.select();
+            }
+            return;
+        }
+
+        // 2. Add Blank Row Button (+ Blank Row or generic + Add Row)
+        const addBlankBtn = e.target.closest('.add-blank-row-btn') || e.target.closest('.add-color-row-btn');
+        if (addBlankBtn) {
+            e.preventDefault();
+            const artBlock = addBlankBtn.closest('.article-block');
             const rowsList = artBlock.querySelector('.article-rows-list');
             const artIdx = artBlock.dataset.articleIndex;
             const nextRowIdx = rowsList.querySelectorAll('.item-row').length;
@@ -809,11 +909,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     </div>
                 </div>
 
-                <div class="text-center my-3">
-                    <button type="button" class="btn text-white px-4 py-1.5 fw-bold add-color-row-btn" style="background-color: #0d9488; border: none; border-radius: 6px;">
-                        <i class="bi bi-plus me-1"></i> Add Row
-                    </button>
-                </div>
+                ${renderColorPaletteHtml()}
 
                 <div class="article-total-bar d-flex justify-content-between align-items-center">
                     <span class="fw-bold text-dark">

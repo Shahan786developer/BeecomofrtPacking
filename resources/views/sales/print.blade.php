@@ -100,10 +100,10 @@
         }
 
         .brand-logo {
-            max-height: 55px;
-            max-width: 190px;
+            max-height: 80px;
+            max-width: 260px;
             object-fit: contain;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
             display: block;
         }
 
@@ -440,7 +440,7 @@
         <div>
             <strong>Bee Comfort — Invoice Print Preview</strong>
             <span style="color: #94a3b8; margin-left: 10px;">
-                Standard A4 Document &bull; Invoice #{{ $sale->invoice_no }} ({{ $sale->bill_type === 'china' ? 'China Bill' : 'Bee Comfort Bill' }})
+                Standard A4 Document &bull; Invoice #{{ $sale->invoice_no }}
             </span>
         </div>
         <div>
@@ -459,40 +459,23 @@
             <!-- Header -->
             <div class="inv-header">
                 <div>
-                    @if(!empty($company->logo) && file_exists(public_path($company->logo)))
-                        <img src="{{ asset($company->logo) }}" alt="{{ $company->name ?? 'Bee Comfort' }}" class="brand-logo">
+                    @php
+                        $logoPath = null;
+                        if (!empty($company->logo) && file_exists(public_path($company->logo))) {
+                            $logoPath = asset($company->logo);
+                        } elseif (file_exists(public_path('uploads/logos/logo_1795192986.png'))) {
+                            $logoPath = asset('uploads/logos/logo_1795192986.png');
+                        }
+                    @endphp
+                    @if($logoPath)
+                        <img src="{{ $logoPath }}" alt="{{ $company->name ?? 'Bee Comfort' }}" class="brand-logo">
+                    @else
+                        <div class="brand-title">{{ $company->name ?? 'Bee Comfort' }}</div>
                     @endif
-                    <div class="brand-title">{{ $company->name ?? 'Bee Comfort' }}</div>
-                    @if(!empty($company->tagline))
-                        <div class="brand-tagline">{{ $company->tagline }}</div>
-                    @endif
-                    <div class="brand-contact">
-                        @if(!empty($company->address))
-                            <div>{{ $company->address }}</div>
-                        @endif
-                        <div>
-                            @if(!empty($company->phone))
-                                <span>Phone: {{ $company->phone }}</span>
-                            @endif
-                            @if(!empty($company->phone) && !empty($company->email))
-                                &bull;
-                            @endif
-                            @if(!empty($company->email))
-                                <span>{{ $company->email }}</span>
-                            @endif
-                        </div>
-                    </div>
                 </div>
 
                 <div class="doc-meta">
                     <div class="doc-title">Sales Invoice</div>
-                    <div>
-                        @if($sale->bill_type === 'china')
-                            <span class="bill-badge badge-china">China Bill</span>
-                        @else
-                            <span class="bill-badge badge-bee-comfort">Bee Comfort Bill</span>
-                        @endif
-                    </div>
                     <div class="meta-details">
                         Invoice No: <strong>{{ $sale->invoice_no }}</strong><br>
                         Date: <strong>{{ $sale->invoice_date->format('d M Y') }}</strong>
@@ -504,13 +487,6 @@
             <div class="info-card">
                 <div class="info-card-header">Bill To Customer / Buyer</div>
                 <div class="customer-company">{{ $sale->customer->name }}</div>
-                
-                @if($sale->customer->phone)
-                    <div class="info-row">
-                        <span class="info-label">Phone:</span>
-                        <strong>{{ $sale->customer->phone }}</strong>
-                    </div>
-                @endif
 
                 @if($sale->customer->address)
                     <div class="info-row">

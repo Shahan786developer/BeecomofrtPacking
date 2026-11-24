@@ -149,6 +149,50 @@
             font-weight: 900;
         }
 
+        /* 5. Financial Cells & Table */
+        .crv-fin-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 4px 0;
+        }
+
+        .crv-fin-table td {
+            border: 1px solid #000000;
+            padding: 3.5px 5px;
+            font-size: 10px;
+        }
+
+        .crv-fin-lbl {
+            font-weight: 900;
+            text-align: left;
+            width: 46%;
+        }
+
+        .crv-fin-val {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: 900;
+            text-align: right;
+            font-size: 10.5px;
+            width: 54%;
+        }
+
+        .crv-row-balance td {
+            border: 2px solid #000000 !important;
+            background-color: #f1f5f9;
+        }
+
+        .crv-balance-lbl {
+            font-size: 11.5px !important;
+            font-weight: 900 !important;
+            color: #000000;
+        }
+
+        .crv-balance-val {
+            font-size: 13.5px !important;
+            font-weight: 900 !important;
+            color: #000000;
+        }
+
         /* PRINT STYLING */
         @media print {
             body {
@@ -212,13 +256,10 @@
             <!-- 1. Header & Logo -->
             <div class="text-center" style="margin-bottom: 3px;">
                 @if($logoPath)
-                    <img src="{{ $logoPath }}" alt="Logo" style="max-width: 130px; max-height: 42px; object-fit: contain; display: block; margin: 0 auto 2px auto;">
+                    <img src="{{ $logoPath }}" alt="Logo" style="max-width: 140px; max-height: 48px; object-fit: contain; display: block; margin: 0 auto 2px auto;">
                 @else
                     <div style="font-size: 13px; font-weight: 900; letter-spacing: 0.5px;">{{ $company->name ?? 'BEE COMFORT' }}</div>
                 @endif
-                <div style="font-size: 8px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase;">EXPORT QUALITY</div>
-                <div style="font-size: 7px; font-weight: 600; line-height: 1.15;">Complete Range of Feminine Inner Wear</div>
-                <div style="font-size: 7px; font-weight: 600; line-height: 1.15;">E-mail: {{ $company->email ?? 'beecomfortgarments@gmail.com' }}</div>
             </div>
 
             <!-- Divider -->
@@ -239,26 +280,29 @@
 
             <!-- 4. Customer Details -->
             <div class="section-header">CUSTOMER DETAILS</div>
-            <div class="meta-row">Name:{{ strtoupper($receipt->customer->name) }}</div>
-            <div class="meta-row">Mobile:{{ $receipt->customer->phone ?? '—' }}</div>
-            <div class="meta-row">Address:{{ strtoupper($receipt->customer->address ?: ($receipt->customer->city ?: '—')) }}</div>
+            <div class="meta-row">Name: {{ strtoupper($receipt->customer->name) }}</div>
+            @if($receipt->customer->address || $receipt->customer->city)
+                <div class="meta-row">Address: {{ strtoupper($receipt->customer->address ?: $receipt->customer->city) }}</div>
+            @endif
 
             <!-- Divider -->
             <hr class="line-solid">
 
-            <!-- 5. Financial Breakdown -->
-            <div class="fin-row">
-                <span>PREVIOUS:</span>
-                <span class="fin-val">{{ number_format($previous, 2) }}</span>
-            </div>
-            <div class="fin-row">
-                <span>RECEIVED:</span>
-                <span class="fin-val">{{ number_format($received, 2) }}</span>
-            </div>
-            <div class="fin-row">
-                <span>BALANCE:</span>
-                <span class="fin-val">{{ number_format($balance, 2) }}</span>
-            </div>
+            <!-- 5. Financial Breakdown Table / Cells -->
+            <table class="crv-fin-table">
+                <tr>
+                    <td class="crv-fin-lbl">PREVIOUS:</td>
+                    <td class="crv-fin-val">{{ number_format($previous, 2) }}</td>
+                </tr>
+                <tr>
+                    <td class="crv-fin-lbl">RECEIVED:</td>
+                    <td class="crv-fin-val">{{ number_format($received, 2) }}</td>
+                </tr>
+                <tr class="crv-row-balance">
+                    <td class="crv-fin-lbl crv-balance-lbl">BALANCE:</td>
+                    <td class="crv-fin-val crv-balance-val">{{ number_format($balance, 2) }}</td>
+                </tr>
+            </table>
 
             <!-- Divider -->
             <hr class="line-solid">
