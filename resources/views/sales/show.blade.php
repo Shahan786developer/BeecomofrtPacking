@@ -20,6 +20,9 @@
                 <h1 class="h3 fw-bold text-dark mb-0">Sales Invoice Details</h1>
             </div>
             <div class="d-flex gap-2">
+                <a href="{{ $sale->whatsapp_share_url }}" target="_blank" class="btn btn-success fw-bold text-white shadow-sm" title="Share Invoice PDF on WhatsApp">
+                    <i class="bi bi-whatsapp me-1"></i> WhatsApp
+                </a>
                 <a href="{{ route('sales.edit', $sale) }}" class="btn btn-outline-primary">
                     <i class="bi bi-pencil me-1"></i> Edit Invoice
                 </a>

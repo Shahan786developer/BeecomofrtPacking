@@ -85,7 +85,9 @@ class Product extends Model
 
     public function setProductCodeAttribute($value): void
     {
-        $this->attributes['product_code'] = strtoupper(trim((string) $value));
+        $this->attributes['product_code'] = ($value !== null && trim((string) $value) !== '')
+            ? strtoupper(trim((string) $value))
+            : null;
     }
 
     public function category(): BelongsTo

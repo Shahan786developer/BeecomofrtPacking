@@ -76,4 +76,37 @@ class Sale extends Model
 
         return $prefix . $formattedNum;
     }
+
+    /**
+     * Direct WhatsApp sharing link with invoice details and direct PDF link
+     */
+    public function getWhatsappShareUrlAttribute(): string
+    {
+        $customer = $this->customer;
+        $phone = $customer?->clean_whatsapp_phone;
+        $customerName = $customer?->name ?? 'Valued Customer';
+        $invoiceDate = $this->invoice_date ? $this->invoice_date->format('d-M-Y') : date('d-M-Y');
+        $totalAmount = number_format($this->total_amount, 2);
+        $totalQty = $this->relationLoaded('details') ? $this->details->sum('quantity') : $this->details()->sum('quantity');
+
+        $pdfUrl = route('sales.public_print', ['sale' => $this->id, 'pdf' => 1]);
+
+        $message = "Assalam-o-Alaikum,\n"
+                 . "*BEE COMFORT — Sales Invoice #{$this->invoice_no}*\n"
+                 . "--------------------------------\n"
+                 . "Customer: {$customerName}\n"
+                 . "Date: {$invoiceDate}\n"
+                 . "Quantity: {$totalQty} pcs\n"
+                 . "Total Amount: Rs. {$totalAmount}\n"
+                 . "--------------------------------\n"
+                 . "View / Download Invoice PDF:\n"
+                 . "{$pdfUrl}\n\n"
+                 . "Thank you for your business!";
+
+        if ($phone) {
+            return "https://api.whatsapp.com/send?phone={$phone}&text=" . urlencode($message);
+        }
+
+        return "https://api.whatsapp.com/send?text=" . urlencode($message);
+    }
 }

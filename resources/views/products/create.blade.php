@@ -287,11 +287,16 @@
         const categorySelect = document.getElementById('category_id');
         const dozenSelect = document.getElementById('dozen_id');
         const productCodeInput = document.getElementById('product_code');
+        const productTitleInput = document.getElementById('product_title');
         const liveTitle = document.getElementById('live-product-title');
 
         const actualPriceInput = document.getElementById('actual_price');
         const pricingRuleSelect = document.getElementById('pricing_rule_id');
         const sellingPriceInput = document.getElementById('selling_price');
+
+        if (productTitleInput) {
+            productTitleInput.addEventListener('input', updateTitle);
+        }
 
         // Product code auto-masking: 2 letters, then auto-insert hyphen, then 2 numbers
         if (productCodeInput) {
@@ -307,6 +312,11 @@
 
         function updateTitle() {
             if (!liveTitle) return;
+
+            if (productTitleInput) {
+                liveTitle.textContent = productTitleInput.value.trim() || 'Product Title';
+                return;
+            }
 
             let cat = 'Product';
             if (categorySelect) {

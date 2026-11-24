@@ -65,6 +65,34 @@ class Customer extends Model
     }
 
     /**
+     * Clean phone number for WhatsApp direct link with Pakistan prefix 92
+     */
+    public function getCleanWhatsappPhoneAttribute(): ?string
+    {
+        $phone = $this->phone ?: ($this->phone_2 ?: ($this->phone_3 ?: $this->phone_4));
+        if (!$phone) {
+            return null;
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', (string) $phone);
+        if (empty($digits)) {
+            return null;
+        }
+
+        if (str_starts_with($digits, '00')) {
+            $digits = substr($digits, 2);
+        }
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '92' . substr($digits, 1);
+        } elseif (strlen($digits) === 10 && str_starts_with($digits, '3')) {
+            $digits = '92' . $digits;
+        }
+
+        return $digits;
+    }
+
+    /**
      * Live previous balance from ledger
      * (total sales + JV debits minus total returns, cash receipts, and JV credits)
      */

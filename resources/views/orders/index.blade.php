@@ -313,13 +313,13 @@
             <!-- Start Date -->
             <div class="col-6 col-md-2">
                 <label class="form-label small fw-bold text-secondary mb-1">Start Date</label>
-                <input type="date" name="start_date" class="form-control form-control-sm" value="{{ request('start_date') }}">
+                <input type="date" name="start_date" class="form-control form-control-sm" value="{{ $startDate ?? request('start_date') }}">
             </div>
 
             <!-- End Date -->
             <div class="col-6 col-md-2">
                 <label class="form-label small fw-bold text-secondary mb-1">End Date</label>
-                <input type="date" name="end_date" class="form-control form-control-sm" value="{{ request('end_date') }}">
+                <input type="date" name="end_date" class="form-control form-control-sm" value="{{ $endDate ?? request('end_date') }}">
             </div>
 
             <!-- Status Dropdown -->
@@ -333,12 +333,24 @@
                 </select>
             </div>
 
-            <!-- Action Buttons -->
-            <div class="col-6 col-md-1 d-flex gap-1">
-                <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold" title="Apply Filter">
-                    <i class="bi bi-funnel-fill"></i>
+            <!-- Action Buttons & Quick Presets -->
+            <div class="col-12 col-md-auto d-flex align-items-end gap-1">
+                <button type="submit" class="btn btn-primary btn-sm fw-bold px-2.5" title="Apply Filter">
+                    <i class="bi bi-funnel-fill me-1"></i> Filter
                 </button>
-                @if(request()->anyFilled(['order_no', 'customer_id', 'user_id', 'status', 'start_date', 'end_date']))
+                <div class="btn-group btn-group-sm">
+                    <a href="{{ route('orders.index', array_merge(request()->except('start_date', 'end_date', 'all_dates', 'page'), [])) }}" 
+                       class="btn {{ (!request()->filled('start_date') && !request()->filled('end_date') && !request('all_dates')) ? 'btn-primary' : 'btn-outline-secondary' }}" 
+                       title="Current Month">
+                        This Month
+                    </a>
+                    <a href="{{ route('orders.index', array_merge(request()->except('start_date', 'end_date', 'page'), ['all_dates' => 1])) }}" 
+                       class="btn {{ request('all_dates') ? 'btn-dark' : 'btn-outline-secondary' }}" 
+                       title="Show all records without date filter">
+                        All Dates
+                    </a>
+                </div>
+                @if(request()->anyFilled(['order_no', 'customer_id', 'user_id', 'status', 'start_date', 'end_date']) || request('all_dates'))
                     <a href="{{ route('orders.index') }}" class="btn btn-outline-secondary btn-sm" title="Clear Filters">
                         <i class="bi bi-x-lg"></i>
                     </a>

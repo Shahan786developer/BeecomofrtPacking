@@ -96,35 +96,57 @@ class ProductController extends Controller
         $parentCat = $request->input('parent_category', 'Bee Comfort');
         $isChina = ($parentCat === 'China');
 
-        $rules = [
-            'bill_no' => 'nullable|string|max:100',
-            'parent_category' => 'required|string|in:Bee Comfort,China',
-            'category_id' => 'required|exists:categories,id',
-            'dozen_id' => 'required|exists:dozens,id',
-            'product_code' => 'required|string|max:50',
-            'sku_code' => 'nullable|string|max:50|unique:products,sku_code',
-            'quantity' => 'required|integer',
-        ];
-
-        $messages = [
-            'parent_category.required' => 'Please select a parent category (Bee Comfort or China).',
-            'category_id.required' => 'Please select a product category.',
-            'dozen_id.required' => 'Please select a dozen unit.',
-            'product_code.required' => 'Product Code is required (e.g. AA-01).',
-            'sku_code.unique' => 'This SKU Code is already assigned to another product.',
-            'quantity.required' => 'Initial stock quantity is required.',
-        ];
-
         if ($isChina) {
-            $rules['actual_price'] = 'required|numeric|min:0';
-            $rules['pricing_rule_id'] = 'required|exists:pricing_rules,id';
-            $rules['selling_price'] = 'nullable|numeric|min:0';
-            $messages['actual_price.required'] = 'Actual Purchase Price is required for China products.';
-            $messages['pricing_rule_id.required'] = 'Please select a pricing rule for China products.';
+            $rules = [
+                'bill_no' => 'nullable|string|max:100',
+                'parent_category' => 'required|string|in:Bee Comfort,China',
+                'category_id' => 'required|exists:categories,id',
+                'dozen_id' => 'required|exists:dozens,id',
+                'product_code' => 'required|string|max:50',
+                'sku_code' => 'nullable|string|max:50|unique:products,sku_code',
+                'quantity' => 'required|integer',
+                'actual_price' => 'required|numeric|min:0',
+                'pricing_rule_id' => 'required|exists:pricing_rules,id',
+                'selling_price' => 'nullable|numeric|min:0',
+            ];
+
+            $messages = [
+                'parent_category.required' => 'Please select a parent category (Bee Comfort or China).',
+                'category_id.required' => 'Please select a product category.',
+                'dozen_id.required' => 'Please select a dozen unit.',
+                'product_code.required' => 'Product Code is required (e.g. AA-01).',
+                'sku_code.unique' => 'This SKU Code is already assigned to another product.',
+                'quantity.required' => 'Initial stock quantity is required.',
+                'actual_price.required' => 'Actual Purchase Price is required for China products.',
+                'pricing_rule_id.required' => 'Please select a pricing rule for China products.',
+            ];
         } else {
-            $rules['actual_price'] = 'nullable|numeric|min:0';
-            $rules['pricing_rule_id'] = 'nullable|exists:pricing_rules,id';
-            $rules['selling_price'] = 'nullable|numeric|min:0';
+            // Bee Comfort: simple product title, no dozen, no product code, pricing configuration
+            $rules = [
+                'bill_no' => 'nullable|string|max:100',
+                'parent_category' => 'required|string|in:Bee Comfort,China',
+                'product_title' => 'nullable|string|max:255',
+                'category_id' => 'nullable|exists:categories,id',
+                'dozen_id' => 'nullable|exists:dozens,id',
+                'product_code' => 'nullable|string|max:50',
+                'sku_code' => 'nullable|string|max:50|unique:products,sku_code',
+                'quantity' => 'required|integer',
+                'actual_price' => 'nullable|numeric|min:0',
+                'pricing_rule_id' => 'nullable|exists:pricing_rules,id',
+                'selling_price' => 'nullable|numeric|min:0',
+            ];
+
+            if (!$request->filled('category_id') && !$request->filled('product_title')) {
+                $rules['product_title'] = 'required|string|max:255';
+            }
+
+            $messages = [
+                'parent_category.required' => 'Please select a parent category.',
+                'product_title.required' => 'Product Title is required.',
+                'category_id.required' => 'Please select a product category.',
+                'sku_code.unique' => 'This SKU Code is already assigned to another product.',
+                'quantity.required' => 'Initial stock quantity is required.',
+            ];
         }
 
         $validated = $request->validate($rules, $messages);
@@ -143,25 +165,34 @@ class ProductController extends Controller
             $pricingRuleId = null;
             $sellingPrice = null;
 
-            if ($isChina) {
-                $pricingRule = PricingRule::findOrFail($validated['pricing_rule_id']);
-                $actualPrice = (float) $validated['actual_price'];
-                $pricingRuleId = $pricingRule->id;
-
-                if ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
-                    $sellingPrice = (float) $request->input('selling_price');
-                } else {
-                    $sellingPrice = $pricingRule->calculateSellingPrice($actualPrice);
-                }
-            } elseif ($request->filled('actual_price') || $request->filled('selling_price')) {
-                $actualPrice = $request->filled('actual_price') ? (float) $request->input('actual_price') : null;
+            if ($request->filled('actual_price')) {
+                $actualPrice = (float) $request->input('actual_price');
                 $pricingRuleId = !empty($validated['pricing_rule_id']) ? $validated['pricing_rule_id'] : null;
-                if ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
+
+                if ($pricingRuleId) {
+                    $pricingRule = PricingRule::find($pricingRuleId);
+                    if ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
+                        $sellingPrice = (float) $request->input('selling_price');
+                    } elseif ($pricingRule) {
+                        $sellingPrice = $pricingRule->calculateSellingPrice($actualPrice);
+                    }
+                } elseif ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
                     $sellingPrice = (float) $request->input('selling_price');
-                } elseif ($pricingRuleId && $actualPrice) {
-                    $rule = PricingRule::find($pricingRuleId);
-                    $sellingPrice = $rule ? $rule->calculateSellingPrice($actualPrice) : null;
                 }
+            } elseif ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
+                $sellingPrice = (float) $request->input('selling_price');
+            }
+
+            // Category & classification handling
+            if (!$isChina && $request->filled('product_title')) {
+                $category = Category::firstOrCreate(['name' => trim($request->input('product_title'))]);
+                $categoryId = $category->id;
+                $dozenId = null;
+                $productCode = null;
+            } else {
+                $categoryId = $validated['category_id'] ?? null;
+                $dozenId = $validated['dozen_id'] ?? null;
+                $productCode = !empty($validated['product_code']) ? strtoupper(trim($validated['product_code'])) : null;
             }
 
             $initialQty = (int) $validated['quantity'];
@@ -173,9 +204,9 @@ class ProductController extends Controller
             $product = Product::create([
                 'bill_no' => !empty($validated['bill_no']) ? trim($validated['bill_no']) : null,
                 'parent_category' => $validated['parent_category'],
-                'category_id' => $validated['category_id'],
-                'dozen_id' => $validated['dozen_id'],
-                'product_code' => strtoupper(trim($validated['product_code'])),
+                'category_id' => $categoryId,
+                'dozen_id' => $dozenId,
+                'product_code' => $productCode,
                 'sku_id' => $sku->id,
                 'sku_code' => $sku->sku_code,
                 'actual_price' => $actualPrice,
@@ -233,34 +264,54 @@ class ProductController extends Controller
         $parentCat = $request->input('parent_category', $product->parent_category);
         $isChina = ($parentCat === 'China');
 
-        $rules = [
-            'bill_no' => 'nullable|string|max:100',
-            'parent_category' => 'required|string|in:Bee Comfort,China',
-            'category_id' => 'required|exists:categories,id',
-            'dozen_id' => 'required|exists:dozens,id',
-            'product_code' => 'required|string|max:50',
-            'sku_code' => 'required|string|max:50|unique:products,sku_code,' . $product->id,
-            'stock_quantity' => 'nullable|integer',
-        ];
-
-        $messages = [
-            'parent_category.required' => 'Please select a parent category.',
-            'category_id.required' => 'Please select a category.',
-            'dozen_id.required' => 'Please select a dozen unit.',
-            'product_code.required' => 'Product Code is required.',
-            'sku_code.required' => 'SKU Code is required.',
-        ];
-
         if ($isChina) {
-            $rules['actual_price'] = 'required|numeric|min:0';
-            $rules['pricing_rule_id'] = 'required|exists:pricing_rules,id';
-            $rules['selling_price'] = 'nullable|numeric|min:0';
-            $messages['actual_price.required'] = 'Actual Purchase Price is required for China products.';
-            $messages['pricing_rule_id.required'] = 'Please select a pricing rule for China products.';
+            $rules = [
+                'bill_no' => 'nullable|string|max:100',
+                'parent_category' => 'required|string|in:Bee Comfort,China',
+                'category_id' => 'required|exists:categories,id',
+                'dozen_id' => 'required|exists:dozens,id',
+                'product_code' => 'required|string|max:50',
+                'sku_code' => 'required|string|max:50|unique:products,sku_code,' . $product->id,
+                'stock_quantity' => 'nullable|integer',
+                'actual_price' => 'required|numeric|min:0',
+                'pricing_rule_id' => 'required|exists:pricing_rules,id',
+                'selling_price' => 'nullable|numeric|min:0',
+            ];
+
+            $messages = [
+                'parent_category.required' => 'Please select a parent category.',
+                'category_id.required' => 'Please select a category.',
+                'dozen_id.required' => 'Please select a dozen unit.',
+                'product_code.required' => 'Product Code is required.',
+                'sku_code.required' => 'SKU Code is required.',
+                'actual_price.required' => 'Actual Purchase Price is required for China products.',
+                'pricing_rule_id.required' => 'Please select a pricing rule for China products.',
+            ];
         } else {
-            $rules['actual_price'] = 'nullable|numeric|min:0';
-            $rules['pricing_rule_id'] = 'nullable|exists:pricing_rules,id';
-            $rules['selling_price'] = 'nullable|numeric|min:0';
+            // Bee Comfort: simple product title, optional dozen/code, pricing configuration
+            $rules = [
+                'bill_no' => 'nullable|string|max:100',
+                'parent_category' => 'required|string|in:Bee Comfort,China',
+                'product_title' => 'nullable|string|max:255',
+                'category_id' => 'nullable|exists:categories,id',
+                'dozen_id' => 'nullable|exists:dozens,id',
+                'product_code' => 'nullable|string|max:50',
+                'sku_code' => 'required|string|max:50|unique:products,sku_code,' . $product->id,
+                'stock_quantity' => 'nullable|integer',
+                'actual_price' => 'nullable|numeric|min:0',
+                'pricing_rule_id' => 'nullable|exists:pricing_rules,id',
+                'selling_price' => 'nullable|numeric|min:0',
+            ];
+
+            if (!$request->filled('category_id') && !$request->filled('product_title')) {
+                $rules['product_title'] = 'required|string|max:255';
+            }
+
+            $messages = [
+                'parent_category.required' => 'Please select a parent category.',
+                'product_title.required' => 'Product Title is required.',
+                'sku_code.required' => 'SKU Code is required.',
+            ];
         }
 
         $validated = $request->validate($rules, $messages);
@@ -270,25 +321,34 @@ class ProductController extends Controller
             $pricingRuleId = null;
             $sellingPrice = null;
 
-            if ($isChina) {
-                $pricingRule = PricingRule::findOrFail($validated['pricing_rule_id']);
-                $actualPrice = (float) $validated['actual_price'];
-                $pricingRuleId = $pricingRule->id;
-
-                if ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
-                    $sellingPrice = (float) $request->input('selling_price');
-                } else {
-                    $sellingPrice = $pricingRule->calculateSellingPrice($actualPrice);
-                }
-            } elseif ($request->filled('actual_price') || $request->filled('selling_price')) {
-                $actualPrice = $request->filled('actual_price') ? (float) $request->input('actual_price') : null;
+            if ($request->filled('actual_price')) {
+                $actualPrice = (float) $request->input('actual_price');
                 $pricingRuleId = !empty($validated['pricing_rule_id']) ? $validated['pricing_rule_id'] : null;
-                if ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
+
+                if ($pricingRuleId) {
+                    $pricingRule = PricingRule::find($pricingRuleId);
+                    if ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
+                        $sellingPrice = (float) $request->input('selling_price');
+                    } elseif ($pricingRule) {
+                        $sellingPrice = $pricingRule->calculateSellingPrice($actualPrice);
+                    }
+                } elseif ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
                     $sellingPrice = (float) $request->input('selling_price');
-                } elseif ($pricingRuleId && $actualPrice) {
-                    $rule = PricingRule::find($pricingRuleId);
-                    $sellingPrice = $rule ? $rule->calculateSellingPrice($actualPrice) : null;
                 }
+            } elseif ($request->filled('selling_price') && is_numeric($request->input('selling_price'))) {
+                $sellingPrice = (float) $request->input('selling_price');
+            }
+
+            // Category & classification handling
+            if (!$isChina && $request->filled('product_title')) {
+                $category = Category::firstOrCreate(['name' => trim($request->input('product_title'))]);
+                $categoryId = $category->id;
+                $dozenId = null;
+                $productCode = null;
+            } else {
+                $categoryId = $request->input('category_id', $product->category_id);
+                $dozenId = $request->input('dozen_id', $product->dozen_id);
+                $productCode = $request->filled('product_code') ? strtoupper(trim($request->input('product_code'))) : $product->product_code;
             }
 
             $newSku = trim($validated['sku_code']);
@@ -317,9 +377,9 @@ class ProductController extends Controller
             $product->update([
                 'bill_no' => !empty($validated['bill_no']) ? trim($validated['bill_no']) : null,
                 'parent_category' => $validated['parent_category'],
-                'category_id' => $validated['category_id'],
-                'dozen_id' => $validated['dozen_id'],
-                'product_code' => strtoupper(trim($validated['product_code'])),
+                'category_id' => $categoryId,
+                'dozen_id' => $dozenId,
+                'product_code' => $productCode,
                 'sku_id' => $skuId,
                 'sku_code' => $newSku,
                 'actual_price' => $actualPrice,

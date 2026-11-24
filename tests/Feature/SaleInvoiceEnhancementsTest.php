@@ -322,4 +322,144 @@ class SaleInvoiceEnhancementsTest extends TestCase
         $res2->assertSee('Grand Total:');
         $res2->assertSee('1,200.00');
     }
+
+    /**
+     * 8. SKU Barcode & Product Code lookup API supports SKU, product_code, and padded numeric
+     */
+    public function test_get_product_by_sku_api_supports_sku_and_product_code_and_numeric_padding(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // 1. Match by exact 7-digit SKU
+        $resSku = $this->getJson('/api/products/by-sku/9998881?bill_type=bee_comfort');
+        $resSku->assertStatus(200);
+        $resSku->assertJson([
+            'found' => true,
+            'id' => $this->beeProduct->id,
+            'sku_code' => '9998881',
+            'product_code' => 'BC-101',
+            'mismatch' => false,
+        ]);
+
+        // 2. Match by product_code (e.g. BC-101)
+        $resCode = $this->getJson('/api/products/by-sku/BC-101?bill_type=bee_comfort');
+        $resCode->assertStatus(200);
+        $resCode->assertJson([
+            'found' => true,
+            'id' => $this->beeProduct->id,
+            'product_code' => 'BC-101',
+            'mismatch' => false,
+        ]);
+
+        // 3. Match China product by product_code on china bill
+        $resChina = $this->getJson('/api/products/by-sku/CH-202?bill_type=china');
+        $resChina->assertStatus(200);
+        $resChina->assertJson([
+            'found' => true,
+            'id' => $this->chinaProduct->id,
+            'product_code' => 'CH-202',
+            'mismatch' => false,
+        ]);
+
+        // 4. Mismatch detection: China product queried on Bee Comfort bill
+        $resMismatch = $this->getJson('/api/products/by-sku/CH-202?bill_type=bee_comfort');
+        $resMismatch->assertStatus(200);
+        $resMismatch->assertJson([
+            'found' => true,
+            'mismatch' => true,
+        ]);
+
+        // 5. Not found
+        $resNotFound = $this->getJson('/api/products/by-sku/NONEXISTENT999?bill_type=bee_comfort');
+        $resNotFound->assertStatus(404);
+        $resNotFound->assertJson([
+            'found' => false,
+        ]);
+    }
+
+    /**
+     * 9. Camera Barcode Scanner component is rendered in sales create and edit views
+     */
+    public function test_sale_create_and_edit_views_render_camera_barcode_scanner(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // Create View (Bee Comfort)
+        $resCreateBee = $this->get(route('sales.create', ['bill_type' => 'bee_comfort']));
+        $resCreateBee->assertStatus(200);
+        $resCreateBee->assertSee('btn-open-product-scanner');
+        $resCreateBee->assertSee('Camera Scan');
+        $resCreateBee->assertSee('btn-manual-sku-add');
+        $resCreateBee->assertSee('productBarcodeScannerModal');
+
+        // Create View (China)
+        $resCreateChina = $this->get(route('sales.create', ['bill_type' => 'china']));
+        $resCreateChina->assertStatus(200);
+        $resCreateChina->assertSee('btn-open-product-scanner');
+        $resCreateChina->assertSee('Camera Scan');
+        $resCreateChina->assertSee('btn-manual-sku-add');
+        $resCreateChina->assertSee('productBarcodeScannerModal');
+
+        // Edit View
+        $sale = Sale::create([
+            'invoice_no' => 'INV-TEST-SCAN-01',
+            'bill_type' => 'bee_comfort',
+            'customer_id' => $this->customer->id,
+            'invoice_date' => now(),
+            'subtotal' => 600,
+            'total_amount' => 600,
+        ]);
+
+        $resEdit = $this->get(route('sales.edit', $sale));
+        $resEdit->assertStatus(200);
+        $resEdit->assertSee('btn-open-product-scanner');
+        $resEdit->assertSee('Camera Scan');
+        $resEdit->assertSee('btn-manual-sku-add');
+        $resEdit->assertSee('productBarcodeScannerModal');
+    }
+
+    /**
+     * 10. WhatsApp Direct Share URL and PDF button on sales index & print preview
+     */
+    public function test_sales_invoice_whatsapp_share_url_and_button(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // Update customer phone with standard Pakistan format 0300...
+        $this->customer->update(['phone' => '03001234567']);
+
+        $sale = Sale::create([
+            'invoice_no' => 'INV-TEST-WA-01',
+            'bill_type' => 'bee_comfort',
+            'customer_id' => $this->customer->id,
+            'user_id' => $this->superAdmin->id,
+            'invoice_date' => now(),
+            'subtotal' => 2500,
+            'total_amount' => 2500,
+        ]);
+
+        // 1. Verify WhatsApp share URL on model
+        $waUrl = $sale->whatsapp_share_url;
+        $this->assertStringContainsString('https://api.whatsapp.com/send?phone=923001234567', $waUrl);
+        $this->assertStringContainsString('INV-TEST-WA-01', urldecode($waUrl));
+        $this->assertStringContainsString(route('sales.public_print', ['sale' => $sale->id, 'pdf' => 1]), urldecode($waUrl));
+
+        // 2. Sales index view displays WhatsApp PDF button
+        $indexRes = $this->get(route('sales.index'));
+        $indexRes->assertStatus(200);
+        $indexRes->assertSee('bi-whatsapp');
+        $indexRes->assertSee('Share Invoice PDF on WhatsApp');
+        $indexRes->assertSee(htmlentities($waUrl), false);
+
+        // 3. Sales print view has Share on WhatsApp in toolbar
+        $printRes = $this->get(route('sales.print', $sale));
+        $printRes->assertStatus(200);
+        $printRes->assertSee('Share on WhatsApp');
+
+        // 4. Public print route accessible without login
+        auth()->logout();
+        $publicRes = $this->get(route('sales.public_print', ['sale' => $sale->id, 'pdf' => 1]));
+        $publicRes->assertStatus(200);
+        $publicRes->assertSee('INV-TEST-WA-01');
+    }
 }

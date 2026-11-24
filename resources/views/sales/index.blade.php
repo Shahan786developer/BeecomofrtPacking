@@ -218,6 +218,10 @@
                         <td class="pe-3 py-3 text-end">
                             <div class="d-inline-flex gap-1">
                                 @if(Auth::user()->hasPermission('sales', 'print'))
+                                <a href="{{ $sale->whatsapp_share_url }}" target="_blank" class="btn btn-sm btn-success text-white fw-bold d-inline-flex align-items-center gap-1 shadow-sm" title="Share Invoice PDF on WhatsApp">
+                                    <i class="bi bi-whatsapp"></i>
+                                    <span>PDF</span>
+                                </a>
                                 <a href="{{ route('sales.print', array_merge(['sale' => $sale->id], ['pdf' => 1])) }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Download / Print PDF">
                                     <i class="bi bi-file-earmark-pdf"></i>
                                 </a>

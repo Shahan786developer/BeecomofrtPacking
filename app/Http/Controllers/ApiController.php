@@ -63,14 +63,24 @@ class ApiController extends Controller
      */
     public function getProductBySku(Request $request, string $sku)
     {
+        $cleanSku = trim($sku);
+
         $product = Product::with(['category', 'dozen', 'sku'])
-            ->where('sku_code', trim($sku))
+            ->where(function ($q) use ($cleanSku) {
+                $q->where('sku_code', $cleanSku)
+                  ->orWhere('product_code', $cleanSku);
+
+                if (is_numeric($cleanSku)) {
+                    $padded = str_pad($cleanSku, 7, '0', STR_PAD_LEFT);
+                    $q->orWhere('sku_code', $padded);
+                }
+            })
             ->first();
 
         if (!$product) {
             return response()->json([
                 'found' => false,
-                'message' => "No product found with SKU '{$sku}'.",
+                'message' => "No product found with SKU or Code '{$sku}'.",
             ], 404);
         }
 

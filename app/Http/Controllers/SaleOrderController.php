@@ -32,13 +32,26 @@ class SaleOrderController extends Controller
 
         // Scope to current user if not Super Admin
         if (!$isSuperAdmin) {
-            $query->where('user_id', $currentUser->id);
-            $allOrdersQuery->where('user_id', $currentUser->id);
+            $userFilter = function ($q) use ($currentUser) {
+                $q->where('user_id', $currentUser->id)
+                  ->orWhereHas('customer', function ($cq) use ($currentUser) {
+                      $cq->where('user_id', $currentUser->id);
+                  });
+            };
+            $query->where($userFilter);
+            $allOrdersQuery->where($userFilter);
         } else {
             // Super Admin can filter by any user
             if ($request->filled('user_id') && $request->user_id !== 'all') {
-                $query->where('user_id', $request->user_id);
-                $allOrdersQuery->where('user_id', $request->user_id);
+                $targetUserId = $request->user_id;
+                $userFilter = function ($q) use ($targetUserId) {
+                    $q->where('user_id', $targetUserId)
+                      ->orWhereHas('customer', function ($cq) use ($targetUserId) {
+                          $cq->where('user_id', $targetUserId);
+                      });
+                };
+                $query->where($userFilter);
+                $allOrdersQuery->where($userFilter);
             }
         }
 
@@ -57,12 +70,29 @@ class SaleOrderController extends Controller
             $query->where('status', $request->status);
         }
 
-        // Filter: Date Range
-        if ($request->filled('start_date')) {
-            $query->whereDate('order_date', '>=', $request->start_date);
+        // Filter: Date Range (defaults to current month)
+        $today = Carbon::today();
+        $isAllDates = $request->has('all_dates') && $request->all_dates == '1';
+        $hasCustomDate = $request->filled('start_date') || $request->filled('end_date');
+        $isDefaultMonth = !$hasCustomDate && !$isAllDates;
+
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+
+        if ($isDefaultMonth) {
+            $startDate = $today->copy()->startOfMonth()->toDateString();
+            $endDate = $today->copy()->endOfMonth()->toDateString();
         }
-        if ($request->filled('end_date')) {
-            $query->whereDate('order_date', '<=', $request->end_date);
+
+        if (!$isAllDates) {
+            if ($startDate) {
+                $query->whereDate('order_date', '>=', $startDate);
+                $allOrdersQuery->whereDate('order_date', '>=', $startDate);
+            }
+            if ($endDate) {
+                $query->whereDate('order_date', '<=', $endDate);
+                $allOrdersQuery->whereDate('order_date', '<=', $endDate);
+            }
         }
 
         // Summary metrics
@@ -87,7 +117,11 @@ class SaleOrderController extends Controller
             'pendingCount',
             'completedCount',
             'users',
-            'colors'
+            'colors',
+            'startDate',
+            'endDate',
+            'isDefaultMonth',
+            'isAllDates'
         ));
     }
 
@@ -508,12 +542,18 @@ class SaleOrderController extends Controller
     }
 
     /**
-     * Enforce data ownership: regular users can only access their own orders.
+     * Enforce data ownership: regular users can only access their own orders or orders of their assigned customers.
      */
     protected function checkOrderOwnership(SaleOrder $order): void
     {
-        if (!Auth::user()->isSuperAdmin() && $order->user_id && $order->user_id != Auth::id()) {
-            abort(403, 'Unauthorized access: You are only allowed to view and manage your own sale orders.');
+        $order->loadMissing('customer');
+        $currentUserId = Auth::id();
+        if (!Auth::user()->isSuperAdmin()) {
+            $isCreator = $order->user_id && $order->user_id == $currentUserId;
+            $isAssignedCustomer = $order->customer && $order->customer->user_id == $currentUserId;
+            if (!$isCreator && !$isAssignedCustomer) {
+                abort(403, 'Unauthorized access: You are only allowed to view and manage your own sale orders.');
+            }
         }
     }
 }

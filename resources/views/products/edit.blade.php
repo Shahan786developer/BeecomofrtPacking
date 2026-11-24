@@ -47,7 +47,7 @@
                         </h6>
 
                         <div class="row g-3">
-                            <div class="col-12 col-md-3">
+                            <div class="col-12 {{ $product->parent_category === 'China' ? 'col-md-3' : 'col-md-4' }}">
                                 <label for="parent_category" class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                     Parent Category <span class="text-danger">*</span>
                                 </label>
@@ -60,7 +60,7 @@
                                 </select>
                             </div>
 
-                            <div class="col-12 col-md-3">
+                            <div class="col-12 {{ $product->parent_category === 'China' ? 'col-md-3' : 'col-md-4' }}">
                                 <label for="bill_no" class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                     Bill Number <span class="text-secondary fw-normal fs-8">(Optional)</span>
                                 </label>
@@ -68,41 +68,53 @@
                                     placeholder="e.g. BILL-101 (Optional)" class="form-control font-monospace fw-semibold">
                             </div>
 
-                            <div class="col-12 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label for="category_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
-                                        Category <span class="text-danger">*</span>
+                            @if($product->parent_category === 'Bee Comfort')
+                                <div class="col-12 col-md-4">
+                                    <label for="product_title" class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                        Product Title <span class="text-danger">*</span>
                                     </label>
-                                    <a href="{{ route('categories.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
-                                        + New
-                                    </a>
+                                    <input type="text" name="product_title" id="product_title" 
+                                        value="{{ old('product_title', $product->category?->name) }}" required
+                                        placeholder="e.g. Cotton Soft Bra" class="form-control fw-bold text-dark fs-6">
+                                    <div class="form-text small text-secondary">Simple title for this Bee Comfort item.</div>
                                 </div>
-                                <select name="category_id" id="category_id" required class="searchable-select form-select">
-                                    @foreach($categories as $category)
-                                        <option value="{{ $category->id }}" {{ old('category_id', $product->category_id) == $category->id ? 'selected' : '' }}>
-                                            {{ $category->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @else
+                                <div class="col-12 col-md-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="category_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
+                                            Category <span class="text-danger">*</span>
+                                        </label>
+                                        <a href="{{ route('categories.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
+                                            + New
+                                        </a>
+                                    </div>
+                                    <select name="category_id" id="category_id" required class="searchable-select form-select">
+                                        @foreach($categories as $category)
+                                            <option value="{{ $category->id }}" {{ old('category_id', $product->category_id) == $category->id ? 'selected' : '' }}>
+                                                {{ $category->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
 
-                            <div class="col-12 col-md-3">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label for="dozen_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
-                                        Dozens Unit <span class="text-danger">*</span>
-                                    </label>
-                                    <a href="{{ route('dozens.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
-                                        + New
-                                    </a>
+                                <div class="col-12 col-md-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="dozen_id" class="form-label small fw-bold text-secondary text-uppercase mb-0">
+                                            Dozens Unit <span class="text-danger">*</span>
+                                        </label>
+                                        <a href="{{ route('dozens.index') }}" target="_blank" class="text-primary text-decoration-none small fw-bold">
+                                            + New
+                                        </a>
+                                    </div>
+                                    <select name="dozen_id" id="dozen_id" required class="searchable-select form-select">
+                                        @foreach($dozens as $dozen)
+                                            <option value="{{ $dozen->id }}" {{ old('dozen_id', $product->dozen_id) == $dozen->id ? 'selected' : '' }}>
+                                                {{ $dozen->label }}
+                                            </option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                                <select name="dozen_id" id="dozen_id" required class="searchable-select form-select">
-                                    @foreach($dozens as $dozen)
-                                        <option value="{{ $dozen->id }}" {{ old('dozen_id', $product->dozen_id) == $dozen->id ? 'selected' : '' }}>
-                                            {{ $dozen->label }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @endif
                         </div>
                     </div>
 
@@ -113,15 +125,17 @@
                         </h6>
 
                         <div class="row g-3">
-                            <div class="col-12 col-md-4">
-                                <label for="product_code" class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                                    Product Code <span class="text-danger">*</span>
-                                </label>
-                                <input type="text" name="product_code" id="product_code" value="{{ old('product_code', $product->product_code) }}" required
-                                    style="text-transform: uppercase;" class="form-control font-monospace fw-bold text-uppercase">
-                            </div>
+                            @if($product->parent_category === 'China')
+                                <div class="col-12 col-md-4">
+                                    <label for="product_code" class="form-label small fw-bold text-secondary text-uppercase mb-1">
+                                        Product Code <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" name="product_code" id="product_code" value="{{ old('product_code', $product->product_code) }}" required
+                                        style="text-transform: uppercase;" class="form-control font-monospace fw-bold text-uppercase">
+                                </div>
+                            @endif
 
-                            <div class="col-12 col-md-4">
+                            <div class="col-12 {{ $product->parent_category === 'China' ? 'col-md-4' : 'col-md-6' }}">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <label for="sku_code" class="form-label small fw-bold text-secondary text-uppercase mb-0">
                                         SKU Code <span class="text-danger">*</span>
@@ -133,7 +147,7 @@
                             </div>
 
                             <!-- Editable Warehouse Stock Quantity -->
-                            <div class="col-12 col-md-4">
+                            <div class="col-12 {{ $product->parent_category === 'China' ? 'col-md-4' : 'col-md-6' }}">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <label for="stock_quantity" class="form-label small fw-bold text-secondary text-uppercase mb-0">
                                         Warehouse Stock Quantity <span class="text-danger">*</span>
@@ -151,11 +165,10 @@
                         </div>
                     </div>
 
-                    @if($product->parent_category === 'China')
-                    <!-- Section 3: Pricing (Only for China) -->
+                    <!-- Section 3: Pricing Configuration (Rupees Rs.) -->
                     <div id="pricing-section">
                         <h6 class="fw-bold text-secondary text-uppercase border-bottom pb-2 mb-3">
-                            <i class="bi bi-cash-coin text-danger me-1"></i> 3. Pricing Configuration (Rupees Rs.)
+                            <i class="bi bi-cash-coin {{ $product->parent_category === 'China' ? 'text-danger' : 'text-primary' }} me-1"></i> 3. Pricing Configuration (Rupees Rs.)
                         </h6>
 
                         <div class="row g-3">
@@ -166,16 +179,17 @@
                                 <div class="input-group">
                                     <span class="input-group-text bg-light text-secondary">Rs.</span>
                                     <input type="number" step="0.01" min="0" name="actual_price" id="actual_price" 
-                                        value="{{ old('actual_price', $product->actual_price) }}" required
+                                        value="{{ old('actual_price', $product->actual_price) }}"
                                         class="form-control fw-bold font-monospace text-dark">
                                 </div>
                             </div>
 
                             <div class="col-12 col-md-4">
                                 <label for="pricing_rule_id" class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                                    Pricing Rule <span class="text-danger">*</span>
+                                    Pricing Rule
                                 </label>
-                                <select name="pricing_rule_id" id="pricing_rule_id" required class="searchable-select form-select">
+                                <select name="pricing_rule_id" id="pricing_rule_id" class="searchable-select form-select">
+                                    <option value="">Select Pricing Rule...</option>
                                     @foreach($pricingRules as $rule)
                                         <option value="{{ $rule->id }}" {{ old('pricing_rule_id', $product->pricing_rule_id) == $rule->id ? 'selected' : '' }} data-percentage="{{ $rule->percentage }}">
                                             {{ $rule->name }} (+{{ number_format($rule->percentage, 0) }}%)
@@ -197,7 +211,6 @@
                             </div>
                         </div>
                     </div>
-                    @endif
 
                     <div class="pt-4 border-top d-flex justify-content-end gap-2">
                         <a href="{{ route('products.show', $product) }}" class="btn btn-outline-secondary">

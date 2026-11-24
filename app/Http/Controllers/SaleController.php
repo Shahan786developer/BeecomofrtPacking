@@ -24,15 +24,28 @@ class SaleController extends Controller
         $query = Sale::with(['customer', 'details', 'user']);
         $countsQuery = Sale::query();
 
-        // Scope to user if not Super Admin
+        // Scope to user if not Super Admin (creator or assigned customer)
         if (!$isSuperAdmin) {
-            $query->where('user_id', $currentUser->id);
-            $countsQuery->where('user_id', $currentUser->id);
+            $userFilter = function ($q) use ($currentUser) {
+                $q->where('user_id', $currentUser->id)
+                  ->orWhereHas('customer', function ($cq) use ($currentUser) {
+                      $cq->where('user_id', $currentUser->id);
+                  });
+            };
+            $query->where($userFilter);
+            $countsQuery->where($userFilter);
         } else {
-            // Super Admin user filter
+            // Super Admin user filter (creator or assigned customer)
             if ($request->filled('user_id') && $request->user_id !== 'all') {
-                $query->where('user_id', $request->user_id);
-                $countsQuery->where('user_id', $request->user_id);
+                $targetUserId = $request->user_id;
+                $userFilter = function ($q) use ($targetUserId) {
+                    $q->where('user_id', $targetUserId)
+                      ->orWhereHas('customer', function ($cq) use ($targetUserId) {
+                          $cq->where('user_id', $targetUserId);
+                      });
+                };
+                $query->where($userFilter);
+                $countsQuery->where($userFilter);
             }
         }
 
@@ -140,6 +153,7 @@ class SaleController extends Controller
                 return [
                     'id' => $p->id,
                     'sku_code' => $p->sku_code,
+                    'product_code' => $p->product_code,
                     'title' => $p->clean_title ?: ($p->category ? $p->category->name : $p->title),
                     'parent_category' => $p->parent_category ?? 'Bee Comfort',
                     'stock_quantity' => $p->stock_quantity,
@@ -282,6 +296,22 @@ class SaleController extends Controller
         return view('sales.print', compact('sale', 'company'));
     }
 
+    /**
+     * Public A4 Invoice / PDF view for WhatsApp shared links.
+     */
+    public function publicPrint(Sale $sale)
+    {
+        $sale->load([
+            'customer',
+            'user',
+            'details' => fn($q) => $q->orderBy('id', 'asc'),
+            'details.product.category',
+            'details.product.dozen'
+        ]);
+        $company = \App\Models\CompanyProfile::getActive();
+        return view('sales.print', compact('sale', 'company'));
+    }
+
     public function show(Sale $sale)
     {
         $this->checkSaleOwnership($sale);
@@ -329,6 +359,7 @@ class SaleController extends Controller
                 return [
                     'id' => $p->id,
                     'sku_code' => $p->sku_code,
+                    'product_code' => $p->product_code,
                     'title' => $p->clean_title ?: ($p->category ? $p->category->name : $p->title),
                     'parent_category' => $p->parent_category ?? 'Bee Comfort',
                     'stock_quantity' => $p->stock_quantity,
@@ -442,12 +473,18 @@ class SaleController extends Controller
     }
 
     /**
-     * Enforce data ownership: regular users can only access their own sales invoices.
+     * Enforce data ownership: regular users can only access their own sales invoices or invoices of their assigned customers.
      */
     protected function checkSaleOwnership(Sale $sale): void
     {
-        if (!Auth::user()->isSuperAdmin() && $sale->user_id && $sale->user_id != Auth::id()) {
-            abort(403, 'Unauthorized access: You are only allowed to view and manage your own sales invoices.');
+        $sale->loadMissing('customer');
+        $currentUserId = Auth::id();
+        if (!Auth::user()->isSuperAdmin()) {
+            $isCreator = $sale->user_id && $sale->user_id == $currentUserId;
+            $isAssignedCustomer = $sale->customer && $sale->customer->user_id == $currentUserId;
+            if (!$isCreator && !$isAssignedCustomer) {
+                abort(403, 'Unauthorized access: You are only allowed to view and manage sales invoices for yourself or your assigned customers.');
+            }
         }
     }
 }

@@ -12,7 +12,9 @@ use App\Models\Product;
 use App\Models\ReturnRecord;
 use App\Models\Sale;
 use App\Models\SaleDetail;
+use App\Models\SaleOrder;
 use App\Models\Sku;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -1150,7 +1152,10 @@ class BeeComfortTest extends TestCase
         $bcPage->assertStatus(200);
         $bcPage->assertSee('Register Bee Comfort Product');
         $bcPage->assertSee('Manual SKU Code');
-        $bcPage->assertDontSee('3. Pricing Configuration (Rupees Rs.)');
+        $bcPage->assertSee('Product Title');
+        $bcPage->assertSee('3. Pricing Configuration (Rupees Rs.)');
+        $bcPage->assertDontSee('name="dozen_id"', false);
+        $bcPage->assertDontSee('name="product_code"', false);
 
         // 2. Visit China Registration Page
         $chinaPage = $this->get(route('products.create', ['type' => 'china']));
@@ -1160,6 +1165,8 @@ class BeeComfortTest extends TestCase
         $chinaPage->assertSee('Auto 7-Digits (Editable)');
         $chinaPage->assertSee('3. Pricing Configuration (Rupees Rs.)');
         $chinaPage->assertSee('Actual Purchase Price');
+        $chinaPage->assertSee('name="dozen_id"', false);
+        $chinaPage->assertSee('name="product_code"', false);
     }
 
     /**
@@ -1359,6 +1366,175 @@ class BeeComfortTest extends TestCase
         $createResponse->assertSee('manageColorsModal');
         $createResponse->assertSee('data-color="Sage Green"', false);
         $createResponse->assertSee('data-color="Black"', false);
+    }
+
+    /**
+     * Test Bee Comfort Product registration with product_title, pricing rule calculation, and simple title.
+     */
+    public function test_bee_comfort_product_registration_with_title_and_pricing_calculation(): void
+    {
+        $pricingRule = \App\Models\PricingRule::first();
+        $title = 'Cotton Comfort Daily Wear';
+        $manualSku = 'BC-TEST-COTTON-01';
+
+        $response = $this->post(route('products.store'), [
+            'parent_category' => 'Bee Comfort',
+            'product_title' => $title,
+            'sku_code' => $manualSku,
+            'quantity' => 75,
+            'actual_price' => 500.00,
+            'pricing_rule_id' => $pricingRule->id,
+            'selling_price' => null, // auto-calculated
+        ]);
+
+        $response->assertRedirect(route('products.index'));
+
+        $product = Product::where('sku_code', $manualSku)->first();
+        $this->assertNotNull($product);
+        $this->assertEquals('Bee Comfort', $product->parent_category);
+        $this->assertNull($product->dozen_id);
+        $this->assertNull($product->product_code);
+        $this->assertEquals($title, $product->title); // Simple title without (12 pieces) or code
+        $this->assertEquals(500.00, $product->actual_price);
+        $this->assertNotNull($product->selling_price);
+        $this->assertGreaterThan(500, $product->selling_price);
+
+        // Edit view retains simple title and pricing
+        $editResponse = $this->get(route('products.edit', $product));
+        $editResponse->assertStatus(200);
+        $editResponse->assertSee('Product Title');
+        $editResponse->assertSee($title);
+        $editResponse->assertSee('3. Pricing Configuration (Rupees Rs.)');
+    }
+
+    /**
+     * Test Sale Orders index defaults to current month
+     */
+    public function test_sale_orders_index_defaults_to_current_month(): void
+    {
+        $customer = Customer::first();
+        $user = User::first();
+
+        // 1. Order in current month
+        $currentOrder = SaleOrder::create([
+            'order_no' => 'ORD-CURR-001',
+            'customer_id' => $customer->id,
+            'user_id' => $user->id,
+            'order_date' => Carbon::now()->toDateString(),
+            'total_quantity' => 12,
+            'status' => 'Pending',
+        ]);
+
+        // 2. Order from 2 months ago
+        $pastOrder = SaleOrder::create([
+            'order_no' => 'ORD-PAST-002',
+            'customer_id' => $customer->id,
+            'user_id' => $user->id,
+            'order_date' => Carbon::now()->subMonths(2)->toDateString(),
+            'total_quantity' => 24,
+            'status' => 'Completed',
+        ]);
+
+        // Default view: current month only
+        $response = $this->get(route('orders.index'));
+        $response->assertStatus(200);
+        $response->assertSee('ORD-CURR-001');
+        $response->assertDontSee('ORD-PAST-002');
+        $response->assertSee('This Month');
+        $response->assertSee('All Dates');
+
+        // All dates view: both visible
+        $allDatesResponse = $this->get(route('orders.index', ['all_dates' => 1]));
+        $allDatesResponse->assertStatus(200);
+        $allDatesResponse->assertSee('ORD-CURR-001');
+        $allDatesResponse->assertSee('ORD-PAST-002');
+    }
+
+    /**
+     * Test Sale Invoices and Sale Orders filter by customer assigned user
+     */
+    public function test_sales_and_orders_filter_by_customer_assigned_user(): void
+    {
+        // Create staff user A and staff user B
+        $staffA = User::create([
+            'name' => 'Agent Staff A',
+            'email' => 'staff_a_' . uniqid() . '@beecomfort.com',
+            'password' => bcrypt('password'),
+            'role' => 'user',
+            'is_active' => true,
+        ]);
+        $staffB = User::create([
+            'name' => 'Agent Staff B',
+            'email' => 'staff_b_' . uniqid() . '@beecomfort.com',
+            'password' => bcrypt('password'),
+            'role' => 'user',
+            'is_active' => true,
+        ]);
+
+        // Assign permissions for sales and orders
+        foreach (['sales', 'orders'] as $mod) {
+            \App\Models\UserPermission::updateOrCreate(
+                ['user_id' => $staffA->id, 'module' => $mod],
+                ['can_read' => true, 'can_create' => true, 'can_update' => true, 'can_delete' => true, 'can_print' => true]
+            );
+            \App\Models\UserPermission::updateOrCreate(
+                ['user_id' => $staffB->id, 'module' => $mod],
+                ['can_read' => true, 'can_create' => true, 'can_update' => true, 'can_delete' => true, 'can_print' => true]
+            );
+        }
+
+        // Customer assigned to Staff A
+        $customerA = Customer::create([
+            'name' => 'Assigned Cust A ' . uniqid(),
+            'owner_name' => 'Owner A',
+            'city' => 'Lahore',
+            'user_id' => $staffA->id,
+        ]);
+
+        // Sale Invoice created by Staff B, but customer is assigned to Staff A
+        $sale = \App\Models\Sale::create([
+            'invoice_no' => 'INV-SCOP-' . rand(1000, 9999),
+            'customer_id' => $customerA->id,
+            'user_id' => $staffB->id,
+            'invoice_date' => Carbon::today()->toDateString(),
+            'bill_type' => 'bee_comfort',
+            'subtotal' => 1500,
+            'discount' => 0,
+            'total_amount' => 1500,
+        ]);
+
+        // Sale Order created by Staff B, but customer is assigned to Staff A
+        $order = SaleOrder::create([
+            'order_no' => 'ORD-SCOP-' . rand(1000, 9999),
+            'customer_id' => $customerA->id,
+            'user_id' => $staffB->id,
+            'order_date' => Carbon::today()->toDateString(),
+            'total_quantity' => 30,
+            'status' => 'Pending',
+        ]);
+
+        // Acting as Staff A: should see invoice & order because customer is assigned to Staff A
+        $this->actingAs($staffA);
+
+        $salesRespA = $this->get(route('sales.index', ['bill_type' => 'bee_comfort']));
+        $salesRespA->assertStatus(200);
+        $salesRespA->assertSee($sale->invoice_no);
+
+        $ordersRespA = $this->get(route('orders.index'));
+        $ordersRespA->assertStatus(200);
+        $ordersRespA->assertSee($order->order_no);
+
+        // Super Admin filtering by Staff A
+        $superAdmin = User::where('role', 'superadmin')->first();
+        $this->actingAs($superAdmin);
+
+        $saSalesResp = $this->get(route('sales.index', ['user_id' => $staffA->id, 'bill_type' => 'bee_comfort']));
+        $saSalesResp->assertStatus(200);
+        $saSalesResp->assertSee($sale->invoice_no);
+
+        $saOrdersResp = $this->get(route('orders.index', ['user_id' => $staffA->id]));
+        $saOrdersResp->assertStatus(200);
+        $saOrdersResp->assertSee($order->order_no);
     }
 }
 

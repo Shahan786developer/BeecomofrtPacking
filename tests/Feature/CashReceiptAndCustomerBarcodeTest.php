@@ -65,6 +65,10 @@ class CashReceiptAndCustomerBarcodeTest extends TestCase
         $response->assertSee('Customer Barcode Generator');
         $response->assertSee('Al-Madina Fabrics');
         $response->assertSee('B078');
+        $response->assertSee('barcode_code');
+        $response->assertSee('show_row1');
+        $response->assertSee('show_row2');
+        $response->assertSee('show_row3');
 
         // Print Customer 32x22mm Thermal Barcode
         $printResponse = $this->post(route('barcode.customer.print'), [
@@ -77,6 +81,51 @@ class CashReceiptAndCustomerBarcodeTest extends TestCase
         $printResponse->assertSee('B078');
         $printResponse->assertSee('data-code="B078"', false);
         $printResponse->assertSee('32mm 22mm', false);
+    }
+
+    public function test_customer_barcode_print_defaults_to_barcode_only_with_editable_code(): void
+    {
+        $this->actingAs($this->superAdmin);
+
+        // A. Default Print (Rows 1, 2, 3 unchecked / omitted)
+        $defaultPrint = $this->post(route('barcode.customer.print'), [
+            'customer_id' => $this->customer->id,
+            'quantity' => 2,
+        ]);
+
+        $defaultPrint->assertStatus(200);
+        $defaultPrint->assertSee('sticker-barcode-only');
+        $defaultPrint->assertDontSee('<div class="row-brand">', false);
+        $defaultPrint->assertDontSee('<div class="row-customer-name">', false);
+        $defaultPrint->assertDontSee('<div class="row-customer-details">', false);
+        $defaultPrint->assertSee('row-code');
+        $defaultPrint->assertSee('data-code="B078"', false);
+
+        // B. Custom Edited 4-Digit Code (e.g. '9988')
+        $editedCodePrint = $this->post(route('barcode.customer.print'), [
+            'customer_id' => $this->customer->id,
+            'quantity' => 1,
+            'barcode_code' => '9988',
+        ]);
+
+        $editedCodePrint->assertStatus(200);
+        $editedCodePrint->assertSee('data-code="9988"', false);
+        $editedCodePrint->assertSee('9988');
+
+        // C. Explicitly Enabled Rows (show_row1, show_row2, show_row3)
+        $enabledRowsPrint = $this->post(route('barcode.customer.print'), [
+            'customer_id' => $this->customer->id,
+            'quantity' => 1,
+            'show_row1' => '1',
+            'show_row2' => '1',
+            'show_row3' => '1',
+        ]);
+
+        $enabledRowsPrint->assertStatus(200);
+        $enabledRowsPrint->assertDontSee('thermal-sticker-page sticker-barcode-only', false);
+        $enabledRowsPrint->assertSee('row-brand');
+        $enabledRowsPrint->assertSee('row-customer-name');
+        $enabledRowsPrint->assertSee('row-customer-details');
     }
 
     /**

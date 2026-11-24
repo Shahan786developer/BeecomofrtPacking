@@ -32,6 +32,9 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 });
 
+// Public Invoice View & PDF for WhatsApp Shared Links (No login required for recipient customer)
+Route::get('/invoices/view/{sale}', [SaleController::class, 'publicPrint'])->name('sales.public_print');
+
 // Protected System Routes
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');

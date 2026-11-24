@@ -156,9 +156,15 @@
                                 <i class="bi bi-upc"></i>
                             </span>
                             <input type="text" id="barcode_scanner_input"
-                                placeholder="Scan 7-digit SKU with barcode gun..." 
+                                placeholder="Scan or type 7-digit SKU / Code..." 
                                 class="form-control border-0 font-monospace fw-bold text-dark"
                                 autocomplete="off">
+                            <button type="button" class="btn btn-warning fw-bold text-dark btn-open-product-scanner" title="Scan SKU with Camera (Mobile / Webcam)">
+                                <i class="bi bi-camera-fill me-1"></i> Camera Scan
+                            </button>
+                            <button type="button" class="btn btn-light fw-bold text-dark" id="btn-manual-sku-add" title="Add Product to Table" onclick="handleManualBarcodeAdd()">
+                                <i class="bi bi-plus-lg me-1"></i> Add
+                            </button>
                         </div>
                     </div>
 
@@ -259,6 +265,7 @@
 </div>
 
 @include('components.customer-barcode-scanner')
+@include('components.product-barcode-scanner')
 @endsection
 
 @push('scripts')
@@ -411,19 +418,76 @@
         }
     });
 
-    function processScan(sku) {
-        if (!sku) return;
-        const prod = allProductsCatalog.find(p => p.sku_code == sku);
+    function handleManualBarcodeAdd() {
+        if (scannerInput) {
+            const val = scannerInput.value.trim();
+            if (val) {
+                processScan(val);
+            } else {
+                scannerInput.focus();
+            }
+        }
+    }
+
+    function processScan(sku, fromModal = false) {
+        if (!sku) return false;
+        const cleanSku = String(sku).trim();
+        if (!cleanSku) return false;
+
+        const currentBillType = '{{ $sale->bill_type }}';
+        const requiredNorm = (currentBillType === 'china') ? 'china' : 'beecomfort';
+        const requiredLabel = (currentBillType === 'china') ? 'China' : 'Bee Comfort';
+
+        // Match by sku_code, padded numeric SKU (e.g. 1000001), or product_code (e.g. BC-01)
+        const paddedNumeric = /^\d+$/.test(cleanSku) ? cleanSku.padStart(7, '0') : cleanSku;
+        const prod = allProductsCatalog.find(p => 
+            p.sku_code == cleanSku || 
+            p.sku_code == paddedNumeric || 
+            (p.product_code && p.product_code.toLowerCase() === cleanSku.toLowerCase())
+        );
 
         if (prod) {
             addProductToInvoice(prod);
-            scannerInput.value = '';
-            showFeedback(`Scanned [SKU: ${sku}]: '${prod.title}' added.`);
+            if (scannerInput) scannerInput.value = '';
+            showFeedback(`Scanned [${cleanSku}]: '${prod.title}' added.`);
+            return true;
         } else {
-            alert(`No product found with barcode SKU '${sku}' in this invoice catalog.`);
-            scannerInput.select();
+            fetch(`/api/products/by-sku/${encodeURIComponent(cleanSku)}?bill_type=${encodeURIComponent(currentBillType)}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.found) {
+                        if (data.mismatch) {
+                            alert(`Category Conflict: Product '${data.title}' belongs to '${data.parent_category}' and cannot be added to a ${requiredLabel} Bill! Only ${requiredLabel} products are allowed.`);
+                            if (!fromModal && scannerInput) scannerInput.select();
+                            return false;
+                        }
+                        addProductToInvoice({
+                            id: data.id,
+                            sku_code: data.sku_code,
+                            product_code: data.product_code,
+                            title: data.title,
+                            parent_category: data.parent_category,
+                            selling_price: data.selling_price,
+                            stock_quantity: data.stock_quantity,
+                        });
+                        if (scannerInput) scannerInput.value = '';
+                        showFeedback(`Scanned [${cleanSku}]: '${data.title}' added.`);
+                        return true;
+                    } else {
+                        alert(`No product found with barcode / SKU / Code '${cleanSku}' in this invoice catalog.`);
+                        if (!fromModal && scannerInput) scannerInput.select();
+                        return false;
+                    }
+                })
+                .catch(err => {
+                    alert(`Error scanning barcode: ${err}`);
+                    if (!fromModal && scannerInput) scannerInput.select();
+                    return false;
+                });
+            return true;
         }
     }
+    window.processScan = processScan;
 
     function showFeedback(msg) {
         if (!feedbackBox || !feedbackText) return;
