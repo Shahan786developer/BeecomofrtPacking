@@ -218,12 +218,13 @@
                         <td class="pe-3 py-3 text-end">
                             <div class="d-inline-flex gap-1">
                                 @if(Auth::user()->hasPermission('sales', 'print'))
-                                <a href="{{ $sale->whatsapp_share_url }}" target="_blank" class="btn btn-sm btn-success text-white fw-bold d-inline-flex align-items-center gap-1 shadow-sm" title="Share Invoice PDF on WhatsApp">
+                                <a href="{{ $sale->whatsapp_share_url }}" target="_blank"
+                                   class="btn btn-sm btn-success text-white fw-bold d-inline-flex align-items-center gap-1 shadow-sm sale-pdf-share-btn"
+                                   data-sale-id="{{ $sale->id }}"
+                                   data-print-url="{{ route('sales.print', $sale) }}"
+                                   title="Download Invoice PDF and share on WhatsApp">
                                     <i class="bi bi-whatsapp"></i>
                                     <span>PDF</span>
-                                </a>
-                                <a href="{{ route('sales.print', array_merge(['sale' => $sale->id], ['pdf' => 1])) }}" target="_blank" class="btn btn-sm btn-outline-danger" title="Download / Print PDF">
-                                    <i class="bi bi-file-earmark-pdf"></i>
                                 </a>
                                 <a href="{{ route('sales.print', $sale) }}" target="_blank" class="btn btn-sm btn-outline-dark fw-bold" title="Print Standard A4 Invoice">
                                     <i class="bi bi-printer me-1"></i> Print
@@ -271,3 +272,333 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    @php
+        $pdfSales = $sales->getCollection()->mapWithKeys(function ($sale) {
+            return [$sale->id => [
+                'invoice_no' => $sale->invoice_no,
+                'bill_type' => $sale->bill_type === 'china' ? 'China' : 'Bee Comfort',
+                'date' => $sale->invoice_date ? $sale->invoice_date->format('d M Y') : '',
+                'customer_name' => $sale->customer->name ?? 'Walk-in Customer',
+                'customer_address' => $sale->customer->address ?? '',
+                'customer_phone' => $sale->customer->clean_whatsapp_phone ?? '',
+                'customer_phone_display' => $sale->customer->phone ?? '',
+                'subtotal' => (float) $sale->subtotal,
+                'discount' => (float) $sale->discount,
+                'total_amount' => (float) $sale->total_amount,
+                'show_previous_balance' => (bool) $sale->show_previous_balance,
+                'previous_balance' => (float) $sale->previous_balance,
+                'notes' => $sale->notes ?? '',
+                'items' => $sale->details->map(function ($detail) {
+                    return [
+                        'title' => $detail->clean_product_title,
+                        'qty' => (int) $detail->quantity,
+                        'rate' => (float) $detail->unit_price,
+                        'amount' => (float) $detail->total_amount,
+                    ];
+                })->values()->all(),
+            ]];
+        })->all();
+
+        $pdfCompany = [
+            'name' => $company->name ?? 'Bee Comfort',
+            'address' => $company->address ?? '',
+            'phone' => $company->phone ?? '',
+            'email' => $company->email ?? '',
+            'terms' => $company->terms_conditions ?? 'Thank you for your business.',
+        ];
+    @endphp
+
+    const salePdfData = {!! json_encode($pdfSales, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
+    const invoiceCompany = {!! json_encode($pdfCompany, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
+
+    function formatMoney(value) {
+        return Number(value || 0).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function buildInvoicePdf(sale) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const margin = 40;
+
+        // Header
+        doc.setFillColor(13, 110, 253);
+        doc.rect(0, 0, pageWidth, 72, 'F');
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(20);
+        doc.text(invoiceCompany.name || 'Bee Comfort', margin, 34);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        const companyLine = [invoiceCompany.address, invoiceCompany.phone, invoiceCompany.email]
+            .filter(Boolean)
+            .join('  |  ');
+        if (companyLine) {
+            doc.text(doc.splitTextToSize(companyLine, 310), margin, 48);
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(16);
+        doc.text('SALES INVOICE', pageWidth - margin, 32, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(`Invoice No: ${sale.invoice_no}`, pageWidth - margin, 48, { align: 'right' });
+        doc.text(`Date: ${sale.date}`, pageWidth - margin, 61, { align: 'right' });
+
+        // Customer details
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.text('BILL TO', margin, 100);
+
+        doc.setFontSize(9);
+        doc.text('Bill Type:', pageWidth - margin - 120, 100);
+        doc.setFont('helvetica', 'normal');
+        doc.text(sale.bill_type, pageWidth - margin, 100, { align: 'right' });
+
+        doc.setFont('helvetica', 'bold');
+        let detailsY = 116;
+        doc.text(sale.customer_name || 'Walk-in Customer', margin, detailsY);
+        doc.setFont('helvetica', 'normal');
+
+        if (sale.customer_address) {
+            detailsY += 13;
+            doc.text(doc.splitTextToSize(sale.customer_address, 270), margin, detailsY);
+        }
+        if (sale.customer_phone_display) {
+            detailsY += 13;
+            doc.text(sale.customer_phone_display, margin, detailsY);
+        }
+
+        // Items table
+        const tableStartY = Math.max(detailsY + 22, 155);
+        const rows = sale.items.map((item, index) => [
+            String(index + 1),
+            item.title,
+            String(item.qty),
+            formatMoney(item.rate),
+            formatMoney(item.amount)
+        ]);
+
+        doc.autoTable({
+            startY: tableStartY,
+            head: [['#', 'Product Title', 'Qty', 'Rate (Rs.)', 'Amount (Rs.)']],
+            body: rows,
+            theme: 'grid',
+            margin: { left: margin, right: margin },
+            styles: {
+                fontSize: 8.5,
+                cellPadding: 5,
+                overflow: 'linebreak',
+                textColor: [30, 41, 59],
+                lineColor: [226, 232, 240],
+                lineWidth: 0.5
+            },
+            headStyles: {
+                fillColor: [13, 110, 253],
+                textColor: [255, 255, 255],
+                fontStyle: 'bold'
+            },
+            alternateRowStyles: { fillColor: [248, 250, 252] },
+            columnStyles: {
+                0: { cellWidth: 24, halign: 'center' },
+                1: { cellWidth: 'auto' },
+                2: { cellWidth: 42, halign: 'center' },
+                3: { cellWidth: 72, halign: 'right' },
+                4: { cellWidth: 82, halign: 'right' }
+            }
+        });
+
+        let y = doc.lastAutoTable.finalY + 18;
+        if (y > pageHeight - 170) {
+            doc.addPage();
+            y = 50;
+        }
+
+        const totalQty = sale.items.reduce((sum, item) => sum + Number(item.qty || 0), 0);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(`Total Quantity: ${totalQty} pcs`, margin, y);
+
+        const labelX = pageWidth - margin - 170;
+        const valueX = pageWidth - margin;
+        doc.text('Subtotal:', labelX, y, { align: 'right' });
+        doc.text('Rs. ' + formatMoney(sale.subtotal), valueX, y, { align: 'right' });
+        y += 14;
+
+        if (sale.discount > 0) {
+            doc.text('Discount:', labelX, y, { align: 'right' });
+            doc.text('- Rs. ' + formatMoney(sale.discount), valueX, y, { align: 'right' });
+            y += 14;
+        }
+
+        let payable; 
+        let payableLabel;
+        if (sale.show_previous_balance) {
+            doc.text('Current Bill:', labelX, y, { align: 'right' });
+            doc.text('Rs. ' + formatMoney(sale.total_amount), valueX, y, { align: 'right' });
+            y += 14;
+
+            doc.text('Previous Balance:', labelX, y, { align: 'right' });
+            doc.text('Rs. ' + formatMoney(sale.previous_balance), valueX, y, { align: 'right' });
+            y += 14;
+
+            payable = Number(sale.total_amount) + Number(sale.previous_balance);
+            payableLabel = 'Total Payable:';
+        } else {
+            payable = Number(sale.total_amount);
+            payableLabel = 'Grand Total:';
+        }
+
+        doc.setDrawColor(13, 110, 253);
+        doc.line(labelX - 25, y - 9, valueX, y - 9);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text(payableLabel, labelX, y, { align: 'right' });
+        doc.text('Rs. ' + formatMoney(payable), valueX, y, { align: 'right' });
+        y += 26;
+
+        // Notes and signature
+        const notes = sale.notes || invoiceCompany.terms;
+        if (notes) {
+            if (y > pageHeight - 110) {
+                doc.addPage();
+                y = 50;
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(9);
+            doc.text('Notes & Terms', margin, y);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            const noteLines = doc.splitTextToSize(notes, pageWidth - (margin * 2));
+            doc.text(noteLines, margin, y + 12);
+            y += 12 + (noteLines.length * 10);
+        }
+
+        if (y > pageHeight - 70) {
+            doc.addPage();
+            y = 50;
+        }
+        const signatureY = Math.max(y + 28, pageHeight - 72);
+        doc.setDrawColor(148, 163, 184);
+        doc.line(margin, signatureY, margin + 140, signatureY);
+        doc.line(pageWidth - margin - 140, signatureY, pageWidth - margin, signatureY);
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        doc.text('Checked & Verified', margin, signatureY + 12);
+        doc.text('Authorized Signature', pageWidth - margin, signatureY + 12, { align: 'right' });
+
+        return doc;
+    }
+
+    function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 15000);
+    }
+
+    function shareChatOnWhatsApp(sale) {
+        const message = `Assalam-o-Alaikum,\n`
+            + `*BEE COMFORT - Sales Invoice #${sale.invoice_no}*\n`
+            + `--------------------------------\n`
+            + `Customer: ${sale.customer_name}\n`
+            + `Date: ${sale.date}\n`
+            + `Total Amount: Rs. ${formatMoney(sale.total_amount)}\n`
+            + `--------------------------------\n`
+            + `The invoice PDF has been downloaded. Please attach this PDF file to the chat.\n\n`
+            + `Thank you for your business!`;
+
+        let url = 'https://api.whatsapp.com/send?';
+        if (sale.customer_phone) {
+            url += 'phone=' + encodeURIComponent(sale.customer_phone) + '&';
+        }
+        url += 'text=' + encodeURIComponent(message);
+        window.open(url, '_blank');
+    }
+
+    document.querySelectorAll('.sale-pdf-share-btn').forEach(function (button) {
+        button.addEventListener('click', async function (event) {
+            // If the PDF library could not load, keep the normal WhatsApp link as fallback.
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                return;
+            }
+
+            const sale = salePdfData[this.dataset.saleId];
+            if (!sale) {
+                return;
+            }
+
+            event.preventDefault();
+            const originalHtml = this.innerHTML;
+            this.classList.add('disabled');
+            this.setAttribute('aria-disabled', 'true');
+            this.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>';
+
+            try {
+                const doc = buildInvoicePdf(sale);
+                const filename = `Invoice-${sale.invoice_no}.pdf`;
+                const blob = doc.output('blob');
+                const file = new File([blob], filename, { type: 'application/pdf' });
+
+                let shared = false;
+                if (navigator.canShare) {
+                    let canShareFile = false;
+                    try {
+                        canShareFile = navigator.canShare({ files: [file] });
+                    } catch (err) {
+                        canShareFile = false;
+                    }
+
+                    if (canShareFile) {
+                        try {
+                            await navigator.share({
+                                files: [file],
+                                title: `Invoice ${sale.invoice_no}`,
+                                text: `Bee Comfort Sales Invoice #${sale.invoice_no}`
+                            });
+                            shared = true;
+                        } catch (err) {
+                            if (err && err.name === 'AbortError') {
+                                shared = true;
+                            } else {
+                                console.warn('PDF share failed, falling back to download.', err);
+                            }
+                        }
+                    }
+                }
+
+                if (!shared) {
+                    downloadBlob(blob, filename);
+                    shareChatOnWhatsApp(sale);
+                }
+            } catch (err) {
+                console.error('Could not create invoice PDF.', err);
+                alert('Could not create the PDF. Opening the printable invoice instead.');
+                window.open(this.dataset.printUrl || this.getAttribute('href'), '_blank');
+            } finally {
+                this.classList.remove('disabled');
+                this.removeAttribute('aria-disabled');
+                this.innerHTML = originalHtml;
+            }
+        });
+    });
+});
+</script>
+@endpush

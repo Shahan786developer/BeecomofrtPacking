@@ -112,6 +112,7 @@ Route::middleware('auth')->group(function () {
         // Color Management Routes
         Route::get('/colors/list', [ColorController::class, 'index'])->middleware('permission:orders,read')->name('colors.index');
         Route::post('/colors', [ColorController::class, 'store'])->middleware('permission:orders,create')->name('colors.store');
+        Route::put('/colors/{color}', [ColorController::class, 'update'])->middleware('permission:orders,update')->name('colors.update');
         Route::delete('/colors/{color}', [ColorController::class, 'destroy'])->middleware('permission:orders,delete')->name('colors.destroy');
     });
 

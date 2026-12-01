@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashReceipt;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ReturnRecord;
 use App\Models\Sale;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -262,7 +264,101 @@ class DashboardController extends Controller
         }
         $totalCashReceived = (float) $receiptsQuery->sum('amount');
 
-        // 4. Gross Profit & Actual Price vs Selling Price Analysis for period
+        // 4. Staff cash collection performance (CRV receipts ranked by user)
+        $receiptsByUser = CashReceipt::query()
+            ->whereBetween('payment_date', [$startDateStr, $endDateStr])
+            ->when(!$isSuperAdmin, fn ($q) => $q->where('user_id', $userId))
+            ->select(
+                'user_id',
+                DB::raw('COUNT(*) as crv_count'),
+                DB::raw('COALESCE(SUM(amount), 0) as total_received')
+            )
+            ->groupBy('user_id')
+            ->get()
+            ->keyBy('user_id');
+
+        // Highest-paying customer per staff member, based on their CRVs in this period.
+        $topCustomerByUser = CashReceipt::query()
+            ->join('customers', 'customers.id', '=', 'cash_receipts.customer_id')
+            ->whereBetween('cash_receipts.payment_date', [$startDateStr, $endDateStr])
+            ->when(!$isSuperAdmin, fn ($q) => $q->where('cash_receipts.user_id', $userId))
+            ->select(
+                'cash_receipts.user_id',
+                'cash_receipts.customer_id',
+                'customers.name as customer_name',
+                DB::raw('COALESCE(SUM(cash_receipts.amount), 0) as customer_total'),
+                DB::raw('COUNT(*) as customer_crv_count')
+            )
+            ->groupBy('cash_receipts.user_id', 'cash_receipts.customer_id', 'customers.name')
+            ->orderByDesc('customer_total')
+            ->orderBy('customers.name')
+            ->get()
+            ->groupBy('user_id')
+            ->map(fn ($rows) => $rows->first());
+
+        $salesByUser = Sale::query()
+            ->whereBetween('invoice_date', [$startDateStr, $endDateStr])
+            ->when(!$isSuperAdmin, fn ($q) => $q->where('user_id', $userId))
+            ->select(
+                'user_id',
+                DB::raw('COUNT(*) as bill_count'),
+                DB::raw('COALESCE(SUM(total_amount), 0) as billed_total')
+            )
+            ->groupBy('user_id')
+            ->get()
+            ->keyBy('user_id');
+
+        $staffPerformance = User::query()
+            ->withCount('customers')
+            ->when(!$isSuperAdmin, fn ($q) => $q->where('id', $userId))
+            ->get()
+            ->filter(function (User $staff) use ($isSuperAdmin, $receiptsByUser) {
+                if (!$isSuperAdmin) {
+                    return true;
+                }
+
+                // Every staff member gets a row, even with zero receipts. The
+                // Super Admin appears only when they collect cash or own clients.
+                return !$staff->isSuperAdmin()
+                    || $receiptsByUser->has($staff->id)
+                    || ($staff->customers_count ?? 0) > 0;
+            })
+            ->map(function (User $staff) use ($receiptsByUser, $topCustomerByUser, $salesByUser) {
+                $receipt = $receiptsByUser->get($staff->id);
+                $topCustomer = $topCustomerByUser->get($staff->id);
+                $sales = $salesByUser->get($staff->id);
+
+                return [
+                    'id' => $staff->id,
+                    'name' => $staff->name,
+                    'email' => $staff->email,
+                    'phone' => $staff->phone1,
+                    'is_active' => (bool) $staff->is_active,
+                    'is_super_admin' => $staff->isSuperAdmin(),
+                    'assigned_customers' => (int) ($staff->customers_count ?? 0),
+                    'crv_count' => (int) ($receipt->crv_count ?? 0),
+                    'total_received' => (float) ($receipt->total_received ?? 0),
+                    'bill_count' => (int) ($sales->bill_count ?? 0),
+                    'billed_total' => (float) ($sales->billed_total ?? 0),
+                    'top_customer_id' => $topCustomer->customer_id ?? null,
+                    'top_customer_name' => $topCustomer->customer_name ?? null,
+                    'top_customer_amount' => (float) ($topCustomer->customer_total ?? 0),
+                    'top_customer_crv_count' => (int) ($topCustomer->customer_crv_count ?? 0),
+                ];
+            })
+            ->sortBy([
+                ['total_received', 'desc'],
+                ['billed_total', 'desc'],
+                ['name', 'asc'],
+            ])
+            ->values();
+
+        $staffTotalReceived = (float) $staffPerformance->sum('total_received');
+        $staffTotalCrvs = (int) $staffPerformance->sum('crv_count');
+        $staffTopPerformer = $staffTotalReceived > 0 ? $staffPerformance->first() : null;
+        $staffUnassignedReceived = max(0, round($totalCashReceived - $staffTotalReceived, 2));
+
+        // 5. Gross Profit & Actual Price vs Selling Price Analysis for period
         $saleDetailsQuery = \App\Models\SaleDetail::join('products', 'sale_details.product_id', '=', 'products.id')
             ->join('sales', 'sale_details.sale_id', '=', 'sales.id')
             ->whereBetween('sales.invoice_date', [$startDateStr, $endDateStr])
@@ -417,6 +513,11 @@ class DashboardController extends Controller
             'totalReturnAmount',
             'totalReceivables',
             'totalCashReceived',
+            'staffPerformance',
+            'staffTotalReceived',
+            'staffTotalCrvs',
+            'staffTopPerformer',
+            'staffUnassignedReceived',
             'totalGrossProfit',
             'totalCostOfGoodsSold',
             'profitMarginPercent',

@@ -21,7 +21,7 @@ class SaleController extends Controller
         $isSuperAdmin = $currentUser->isSuperAdmin();
 
         $billType = $request->input('bill_type'); // null, 'bee_comfort', or 'china'
-        $query = Sale::with(['customer', 'details', 'user']);
+        $query = Sale::with(['customer', 'details.product.category', 'user']);
         $countsQuery = Sale::query();
 
         // Scope to user if not Super Admin (creator or assigned customer)
@@ -103,6 +103,7 @@ class SaleController extends Controller
         $allCount = (clone $countsQuery)->count();
         $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
         $customers = Customer::orderBy('name')->get();
+        $company = \App\Models\CompanyProfile::getActive();
 
         return view('sales.index', compact(
             'sales',
@@ -115,7 +116,8 @@ class SaleController extends Controller
             'fromDate',
             'toDate',
             'isDefaultMonth',
-            'isAllDates'
+            'isAllDates',
+            'company'
         ));
     }
 

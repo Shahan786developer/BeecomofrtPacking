@@ -75,10 +75,12 @@
             transition: all 0.2s ease;
             display: flex;
             flex-direction: column;
+            overflow: hidden;
         }
 
         .sidebar-brand {
             height: 68px;
+            flex-shrink: 0;
             display: flex;
             align-items: center;
             padding: 0 1.5rem;
@@ -92,10 +94,35 @@
 
         .sidebar-menu {
             padding: 1.25rem 0.85rem;
-            flex-grow: 1;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
             display: flex;
             flex-direction: column;
             gap: 6px;
+        }
+
+        .sidebar-menu::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar-menu::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .sidebar-menu::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        .sidebar-menu::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        .sidebar > .border-top {
+            flex-shrink: 0;
         }
 
         .menu-label {

@@ -108,7 +108,7 @@ class ApiController extends Controller
             'sku_code' => $product->sku_code,
             'product_code' => $product->product_code,
             'category_name' => $product->category->name,
-            'dozen_label' => $product->dozen->label,
+            'dozen_label' => $product->dozen?->label ?? '',
             'parent_category' => $parentCat,
             'title' => $product->title, // Dynamic combined title e.g. "Comfort Fit (12 pieces) AA-01"
             'selling_price' => (float) $product->selling_price,

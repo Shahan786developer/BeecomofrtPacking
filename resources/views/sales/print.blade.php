@@ -506,7 +506,6 @@
                     <tr>
                         <th class="text-center" style="width: 35px;">#</th>
                         <th>Product Title</th>
-                        <th class="text-center" style="width: 90px;">Unit Pack</th>
                         <th class="text-center" style="width: 70px;">Qty</th>
                         <th class="text-right" style="width: 110px;">Rate (Rs.)</th>
                         <th class="text-right" style="width: 120px;">Amount (Rs.)</th>
@@ -519,7 +518,6 @@
                         <td>
                             <div class="item-title">{{ $item->clean_product_title }}</div>
                         </td>
-                        <td class="text-center small">{{ $item->product->dozen->label ?? 'Unit' }}</td>
                         <td class="text-center font-monospace" style="font-weight: 700;">{{ $item->quantity }}</td>
                         <td class="text-right item-price">{{ number_format($item->unit_price, 2) }}</td>
                         <td class="text-right item-total">{{ number_format($item->total_amount, 2) }}</td>

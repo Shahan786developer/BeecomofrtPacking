@@ -124,7 +124,7 @@
                                 @endif
                             </div>
                             <span class="text-secondary small">
-                                Code: <strong class="text-dark">{{ $product->product_code }}</strong> &bull; {{ $product->dozen->label }}
+                                Code: <strong class="text-dark">{{ $product->product_code }}</strong> &bull; {{ $product->dozen?->label ?? '—' }}
                             </span>
                         </td>
 

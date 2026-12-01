@@ -142,6 +142,172 @@
         </div>
     </div>
 
+    <!-- STAFF CASH COLLECTION PERFORMANCE -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-bottom py-3 px-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">
+                        <i class="bi bi-people-fill text-success me-1"></i> Staff Cash Collection Performance
+                    </h5>
+                    <span class="text-secondary small">
+                        CRV receipts ranked by staff member for {{ $periodLabel }} &mdash; highest collection first.
+                    </span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 font-monospace">
+                        <i class="bi bi-cash-stack me-1"></i> Team CRV: Rs. {{ number_format($staffTotalReceived, 2) }}
+                    </span>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 font-monospace">
+                        {{ number_format($staffTotalCrvs) }} vouchers
+                    </span>
+                    @if($staffTopPerformer)
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2">
+                        <i class="bi bi-trophy-fill me-1"></i> Top: {{ $staffTopPerformer['name'] }}
+                    </span>
+                    @endif
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-4 py-3 text-secondary text-uppercase fs-7 text-center" style="width: 6%;">Rank</th>
+                        <th class="py-3 text-secondary text-uppercase fs-7" style="width: 23%;">Staff Member</th>
+                        <th class="py-3 text-secondary text-uppercase fs-7 text-center" style="width: 10%;">Assigned Clients</th>
+                        <th class="py-3 text-secondary text-uppercase fs-7 text-center" style="width: 8%;">CRVs</th>
+                        <th class="py-3 text-secondary text-uppercase fs-7 text-end" style="width: 18%;">Total Cash Received</th>
+                        <th class="py-3 text-secondary text-uppercase fs-7" style="width: 22%;">Top Customer (Highest CRV)</th>
+                        <th class="pe-4 py-3 text-secondary text-uppercase fs-7 text-end" style="width: 13%;">Billed Sales</th>
+                    </tr>
+                </thead>
+                <tbody class="border-top-0">
+                    @forelse($staffPerformance as $index => $staff)
+                        @php
+                            $sharePercent = $staffTotalReceived > 0 ? ($staff['total_received'] / $staffTotalReceived) * 100 : 0;
+                            $shareWidth = min(100, $sharePercent);
+                            $hasCollection = $staff['total_received'] > 0;
+                            $rankClass = $index === 0 && $hasCollection
+                                ? 'bg-warning text-dark'
+                                : ($index === 1 && $hasCollection
+                                    ? 'bg-secondary text-white'
+                                    : ($index === 2 && $hasCollection
+                                        ? 'bg-dark text-white'
+                                        : 'bg-light text-secondary border'));
+                        @endphp
+                        <tr>
+                            <td class="ps-4 py-3 text-center">
+                                <span class="badge {{ $rankClass }} rounded-circle p-2 fw-bold" style="width: 30px; height: 30px; display:inline-flex; align-items:center; justify-content:center;">
+                                    @if($index === 0 && $hasCollection)
+                                        <i class="bi bi-trophy-fill"></i>
+                                    @else
+                                        {{ $index + 1 }}
+                                    @endif
+                                </span>
+                            </td>
+                            <td class="py-3">
+                                <div class="fw-bold text-dark">
+                                    {{ $staff['name'] }}
+                                    @if($staff['is_super_admin'])
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-8 ms-1">Super Admin</span>
+                                    @endif
+                                    @unless($staff['is_active'])
+                                        <span class="badge bg-secondary-subtle text-secondary border fs-8 ms-1">Inactive</span>
+                                    @endunless
+                                </div>
+                                <span class="text-secondary fs-7">
+                                    {{ $staff['email'] ?: ($staff['phone'] ?: 'No contact saved') }}
+                                </span>
+                            </td>
+                            <td class="py-3 text-center">
+                                <span class="badge bg-light text-dark border font-monospace px-2 py-1">
+                                    {{ number_format($staff['assigned_customers']) }}
+                                </span>
+                            </td>
+                            <td class="py-3 text-center font-monospace fw-semibold text-dark">
+                                {{ number_format($staff['crv_count']) }}
+                            </td>
+                            <td class="py-3 text-end">
+                                <div class="fw-bold {{ $hasCollection ? 'text-success' : 'text-secondary' }} font-monospace">
+                                    Rs. {{ number_format($staff['total_received'], 2) }}
+                                </div>
+                                <div class="d-flex align-items-center justify-content-end gap-2 mt-1">
+                                    <div class="progress flex-grow-1" style="height: 4px; max-width: 90px;">
+                                        <div class="progress-bar bg-success" role="progressbar"
+                                             style="width: {{ number_format($shareWidth, 1, '.', '') }}%"
+                                             aria-valuenow="{{ number_format($shareWidth, 0, '.', '') }}"
+                                             aria-valuemin="0" aria-valuemax="100"></div>
+                                    </div>
+                                    <span class="text-secondary fs-8 font-monospace">{{ number_format($sharePercent, 1) }}%</span>
+                                </div>
+                            </td>
+                            <td class="py-3">
+                                @if($staff['top_customer_name'])
+                                    @if($staff['top_customer_id'])
+                                        <a href="{{ route('customers.ledger', $staff['top_customer_id']) }}" class="fw-semibold text-dark text-decoration-none">
+                                            <i class="bi bi-person-check-fill text-success me-1"></i>{{ $staff['top_customer_name'] }}
+                                        </a>
+                                    @else
+                                        <div class="fw-semibold text-dark">
+                                            <i class="bi bi-person-check-fill text-success me-1"></i>{{ $staff['top_customer_name'] }}
+                                        </div>
+                                    @endif
+                                    <div class="text-success small font-monospace">
+                                        Rs. {{ number_format($staff['top_customer_amount'], 2) }}
+                                        <span class="text-secondary">&bull; {{ number_format($staff['top_customer_crv_count']) }} CRV</span>
+                                    </div>
+                                @else
+                                    <span class="text-secondary small"><i class="bi bi-dash-circle me-1"></i>No collection yet</span>
+                                @endif
+                            </td>
+                            <td class="pe-4 py-3 text-end">
+                                <div class="fw-semibold text-dark font-monospace">
+                                    Rs. {{ number_format($staff['billed_total'], 2) }}
+                                </div>
+                                <span class="text-secondary fs-7">{{ number_format($staff['bill_count']) }} bills</span>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-secondary">
+                                <i class="bi bi-people fs-3 d-block mb-2 text-muted"></i>
+                                No staff users found for this period.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+                @if($staffPerformance->isNotEmpty())
+                <tfoot class="table-light">
+                    <tr>
+                        <td colspan="2" class="ps-4 py-3 fw-bold text-dark">
+                            Team Total
+                            <span class="text-secondary fw-normal fs-7">&bull; {{ $staffPerformance->count() }} users</span>
+                        </td>
+                        <td class="py-3 text-center fw-bold font-monospace">{{ number_format($staffPerformance->sum('assigned_customers')) }}</td>
+                        <td class="py-3 text-center fw-bold font-monospace">{{ number_format($staffTotalCrvs) }}</td>
+                        <td class="py-3 text-end fw-bold text-success font-monospace">Rs. {{ number_format($staffTotalReceived, 2) }}</td>
+                        <td class="py-3 text-secondary small">
+                            {{ $staffTopPerformer ? 'Top collector: ' . $staffTopPerformer['name'] : 'No collections in this period' }}
+                        </td>
+                        <td class="pe-4 py-3 text-end fw-bold text-dark font-monospace">Rs. {{ number_format($staffPerformance->sum('billed_total'), 2) }}</td>
+                    </tr>
+                </tfoot>
+                @endif
+            </table>
+        </div>
+
+        @if($staffUnassignedReceived > 0.01)
+        <div class="card-footer bg-white border-top py-2 px-4">
+            <span class="text-warning-emphasis small">
+                <i class="bi bi-info-circle me-1"></i>
+                Rs. {{ number_format($staffUnassignedReceived, 2) }} of CRV receipts are not linked to a listed user and are excluded above.
+            </span>
+        </div>
+        @endif
+    </div>
+
     <!-- BEE COMFORT VS CHINA COMPARISON SECTION -->
     <div class="card border-0 shadow-sm">
         <div class="card-header bg-white border-bottom py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
