@@ -273,7 +273,7 @@
 
             <!-- 3. Voucher & Date -->
             <div class="meta-row">Voucher No: {{ $receipt->voucher_no }}</div>
-            <div class="meta-row">Date: {{ $receipt->payment_date->format('d-m-Y H:i') }}</div>
+            <div class="meta-row">Date: {{ $receipt->payment_date->format('d-m-Y') }}</div>
 
             <!-- Divider -->
             <hr class="line-solid">

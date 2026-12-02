@@ -299,7 +299,7 @@
                     <select name="articles[0][article_name]" class="form-select article-select searchable-select" placeholder="Select an article" required>
                         <option value="">Select an article</option>
                         @foreach($availableArticles as $art)
-                            <option value="{{ $art }}" {{ old('articles.0.article_name', 'COMFORT FIT 32-42') == $art ? 'selected' : '' }}>
+                            <option value="{{ $art }}" {{ old('articles.0.article_name') == $art ? 'selected' : '' }}>
                                 {{ $art }}
                             </option>
                         @endforeach

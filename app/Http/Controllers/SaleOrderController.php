@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Category;
 use App\Models\Color;
 use App\Models\Customer;
 use App\Models\Product;
@@ -142,34 +141,18 @@ class SaleOrderController extends Controller
             })
             ->orderBy('id', 'desc')
             ->get();
+        // Only the product titles saved in Bee Comfort product registration
+        // may appear here. Category names (shared with China products) and
+        // hard-coded articles are intentionally excluded.
         $productArticles = [];
         foreach ($registeredProducts as $p) {
-            if (!empty($p->product_code)) {
-                $productArticles[] = $p->product_code;
-            }
-            if (!empty($p->title)) {
-                $productArticles[] = $p->title;
+            $title = trim((string) $p->title);
+            if ($title !== '') {
+                $productArticles[] = $title;
             }
         }
 
-        // Standard predefined articles
-        $predefinedArticles = [
-            'COMFORT FIT 32-42',
-            'COMFORT FIT C & D CUP 32-42',
-            'COMFORT PLUS 32-42',
-            'COMFORT DELUXE 32-42',
-            'SOFT TOUCH 32-42',
-            'COTTON SOFT 32-42',
-            'FANCY EMBROIDERY 32-42',
-        ];
-
-        // Also fetch product categories
-        $categoryNames = Category::orderBy('name')->pluck('name')->toArray();
-        $availableArticles = array_values(array_unique(array_filter(array_merge(
-            $productArticles,
-            $predefinedArticles,
-            $categoryNames
-        ))));
+        $availableArticles = array_values(array_unique($productArticles));
 
         // Color palette & dropdown options from database
         $colorPalette = Color::getAllOrdered();
@@ -344,32 +327,17 @@ class SaleOrderController extends Controller
             })
             ->orderBy('id', 'desc')
             ->get();
+        // Only Bee Comfort product-registration titles are offered. Existing
+        // order items fall back to their saved article name in the Blade view.
         $productArticles = [];
         foreach ($registeredProducts as $p) {
-            if (!empty($p->product_code)) {
-                $productArticles[] = $p->product_code;
-            }
-            if (!empty($p->title)) {
-                $productArticles[] = $p->title;
+            $title = trim((string) $p->title);
+            if ($title !== '') {
+                $productArticles[] = $title;
             }
         }
 
-        $predefinedArticles = [
-            'COMFORT FIT 32-42',
-            'COMFORT FIT C & D CUP 32-42',
-            'COMFORT PLUS 32-42',
-            'COMFORT DELUXE 32-42',
-            'SOFT TOUCH 32-42',
-            'COTTON SOFT 32-42',
-            'FANCY EMBROIDERY 32-42',
-        ];
-
-        $categoryNames = Category::orderBy('name')->pluck('name')->toArray();
-        $availableArticles = array_values(array_unique(array_filter(array_merge(
-            $productArticles,
-            $predefinedArticles,
-            $categoryNames
-        ))));
+        $availableArticles = array_values(array_unique($productArticles));
 
         // Color palette & dropdown options from database
         $colorPalette = Color::getAllOrdered();
