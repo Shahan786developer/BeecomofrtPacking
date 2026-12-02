@@ -203,6 +203,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/pricing/calculate', [ApiController::class, 'calculateSellingPrice'])->name('pricing.calculate');
         Route::get('/products/by-sku/{sku}', [ApiController::class, 'getProductBySku'])->name('products.by-sku');
         Route::get('/sales/{sale}/items', [ApiController::class, 'getSaleItems'])->name('sales.items');
+        Route::get('/customers/search', [ApiController::class, 'searchCustomers'])->name('customers.search');
         Route::get('/customers/{customer}/balance', [ApiController::class, 'getCustomerBalance'])->name('customers.balance');
     });
 });

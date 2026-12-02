@@ -552,14 +552,49 @@ document.addEventListener('DOMContentLoaded', function () {
         if (selectEl.tomselect) return selectEl.tomselect;
         if (typeof TomSelect === 'undefined') return null;
 
+        var isCustomer = selectEl.name === 'customer_id';
+        var options = {
+            create: !isCustomer,
+            sortField: { field: "text", direction: "asc" },
+            placeholder: placeholderText,
+            allowEmptyOption: true,
+            maxOptions: null,
+        };
+
+        if (isCustomer) {
+            // Same live, server-backed search used by every other customer picker.
+            options.searchField = ['text', 'search'];
+            options.load = function (query, callback) {
+                if (!query) return callback();
+
+                fetch((window.ERP_CUSTOMER_SEARCH_URL || '/api/customers/search') + '?q=' + encodeURIComponent(query), {
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                })
+                .then(function (res) { return res.ok ? res.json() : { results: [] }; })
+                .then(function (data) {
+                    var results = data.results || [];
+                    var ts = selectEl.tomselect;
+
+                    if (ts && typeof ts.updateOption === 'function') {
+                        results.forEach(function (result) {
+                            if (ts.options && ts.options[result.value]) {
+                                ts.updateOption(result.value, result);
+                            }
+                        });
+                    }
+
+                    callback(results);
+                })
+                .catch(function () { callback(); });
+            };
+            options.shouldLoad = function (query) { return query.length >= 1; };
+        }
+
         try {
-            return new TomSelect(selectEl, {
-                create: true,
-                sortField: { field: "text", direction: "asc" },
-                placeholder: placeholderText,
-                allowEmptyOption: true,
-                maxOptions: 500,
-            });
+            return new TomSelect(selectEl, options);
         } catch (e) {
             console.warn('TomSelect init warning:', e);
             return null;

@@ -16,9 +16,9 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 
-    <!-- TomSelect Bootstrap 5 Theme -->
-    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+    <!-- TomSelect (served locally so customer search never depends on a CDN) -->
+    <link href="{{ asset('vendor/tom-select/tom-select.bootstrap5.min.css') }}" rel="stylesheet">
+    <script src="{{ asset('vendor/tom-select/tom-select.complete.min.js') }}"></script>
 
     <!-- JsBarcode -->
     <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
@@ -585,18 +585,130 @@
             });
         }
 
-        // Initialize TomSelect on searchable dropdowns
-        document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('.searchable-select').forEach(function(el) {
-                if (!el.tomselect) {
-                    new TomSelect(el, {
-                        create: false,
-                        maxOptions: null,
-                        sortField: { field: "text", direction: "asc" },
+        // -----------------------------------------------------------------
+        // Searchable dropdowns (TomSelect)
+        // A single initializer used on page load, after every AJAX table
+        // refresh, and whenever a dropdown is inserted later. Each select is
+        // isolated in its own try/catch so one bad element can never leave the
+        // rest of the page with a plain, non-searchable list.
+        // -----------------------------------------------------------------
+        window.ERP_CUSTOMER_SEARCH_URL = window.ERP_CUSTOMER_SEARCH_URL || '{{ route('api.customers.search') }}';
+
+        window.erpInitSearchableSelects = function (root) {
+            if (typeof TomSelect === 'undefined') return;
+
+            var scope = root || document;
+            var selects = [];
+
+            if (scope.nodeType === 1 && scope.classList && scope.classList.contains('searchable-select')) {
+                selects.push(scope);
+            }
+            if (scope.querySelectorAll) {
+                scope.querySelectorAll('.searchable-select').forEach(function (el) {
+                    selects.push(el);
+                });
+            }
+
+            selects.forEach(function (el) {
+                if (!el || el.tomselect) return;
+
+                try {
+                    var isCustomerSelect = el.name === 'customer_id' || el.name === 'customer_switch';
+                    var isArticleSelect = el.classList.contains('article-select');
+                    var config = {
+                        // Orders allow typing a brand-new article name, so those
+                        // selects must stay creatable. Every other dropdown is
+                        // pick-only.
+                        create: isArticleSelect,
+                        maxOptions: isArticleSelect ? 500 : null,
+                        allowEmptyOption: true,
+                        sortField: { field: 'text', direction: 'asc' },
                         placeholder: el.getAttribute('placeholder') || 'Search...',
-                    });
+                        searchField: ['text'],
+                    };
+
+                    var ts = null;
+
+                    if (isCustomerSelect) {
+                        // Customers can be searched by company, owner, city,
+                        // code, phone, NTN and STRN. The extra 'search' field is
+                        // attached by the endpoint below and also patched onto
+                        // the already-rendered options so typing a phone number
+                        // filters immediately instead of hiding the customer.
+                        config.searchField = ['text', 'search'];
+
+                        // Server-backed live search. This also finds customers
+                        // created after this page loaded, so the picker can
+                        // never become a stale/static list.
+                        config.load = function (query, callback) {
+                            if (!query) return callback();
+
+                            var url = window.ERP_CUSTOMER_SEARCH_URL +
+                                '?q=' + encodeURIComponent(query);
+
+                            fetch(url, {
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                }
+                            })
+                            .then(function (res) {
+                                return res.ok ? res.json() : { results: [] };
+                            })
+                            .then(function (data) {
+                                var results = data.results || [];
+
+                                // Existing <option> elements only contain the
+                                // display label. Merge the richer search data
+                                // in so code/phone matches are not filtered
+                                // back out by TomSelect's scoring.
+                                if (ts && typeof ts.updateOption === 'function') {
+                                    results.forEach(function (result) {
+                                        if (ts.options && ts.options[result.value]) {
+                                            ts.updateOption(result.value, result);
+                                        }
+                                    });
+                                }
+
+                                callback(results);
+                            })
+                            .catch(function () {
+                                callback();
+                            });
+                        };
+                        config.shouldLoad = function (query) {
+                            return query.length >= 1;
+                        };
+                    }
+
+                    ts = new TomSelect(el, config);
+                } catch (err) {
+                    console.warn('Searchable dropdown init failed:', el.name || el.id, err);
                 }
             });
+        };
+
+        document.addEventListener('DOMContentLoaded', function () {
+            window.erpInitSearchableSelects(document);
+
+            // Catch dropdowns rendered after load (quick-add rows, modals, ...)
+            if (window.MutationObserver) {
+                var observer = new MutationObserver(function (mutations) {
+                    mutations.forEach(function (mutation) {
+                        mutation.addedNodes.forEach(function (node) {
+                            if (node.nodeType !== 1) return;
+
+                            if (node.classList && node.classList.contains('searchable-select')) {
+                                window.erpInitSearchableSelects(node.parentNode || document);
+                            } else if (node.querySelector && node.querySelector('.searchable-select')) {
+                                window.erpInitSearchableSelects(node);
+                            }
+                        });
+                    });
+                });
+
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
         });
 
         // Universal Live AJAX Search & Pagination
@@ -689,6 +801,12 @@
                         tableContainer.innerHTML = newContainer.innerHTML;
                     } else {
                         tableContainer.innerHTML = html;
+                    }
+
+                    // Re-initialize any searchable dropdown inside the freshly
+                    // inserted markup; otherwise it falls back to a static list.
+                    if (window.erpInitSearchableSelects) {
+                        window.erpInitSearchableSelects(tableContainer);
                     }
 
                     tableContainer.style.opacity = '1';

@@ -153,6 +153,79 @@ class ApiController extends Controller
     }
 
     /**
+     * Live customer lookup for every customer picker in the application.
+     * Returns {value, text} pairs that TomSelect can consume directly.
+     */
+    public function searchCustomers(Request $request)
+    {
+        $term = trim((string) $request->input('q', $request->input('search', '')));
+        $user = $request->user();
+
+        $query = Customer::query();
+
+        if ($user && !$user->isSuperAdmin()) {
+            $query->where('user_id', $user->id);
+        }
+
+        if ($term !== '') {
+            $like = '%' . $term . '%';
+
+            $query->where(function ($q) use ($like, $term) {
+                $q->where('name', 'like', $like)
+                  ->orWhere('code', 'like', $like)
+                  ->orWhere('owner_name', 'like', $like)
+                  ->orWhere('phone', 'like', $like)
+                  ->orWhere('phone_2', 'like', $like)
+                  ->orWhere('phone_3', 'like', $like)
+                  ->orWhere('phone_4', 'like', $like)
+                  ->orWhere('email', 'like', $like)
+                  ->orWhere('city', 'like', $like)
+                  ->orWhere('address', 'like', $like)
+                  ->orWhere('ntn', 'like', $like)
+                  ->orWhere('strn', 'like', $like);
+
+                // Allow generated codes such as B001 even when code is null.
+                if (preg_match('/^b?0*(\d+)$/i', $term, $matches)) {
+                    $q->orWhere('id', (int) $matches[1]);
+                }
+            });
+        }
+
+        $results = $query->orderBy('name')
+            ->limit(30)
+            ->get()
+            ->map(function (Customer $customer) {
+                $search = implode(' ', array_filter([
+                    $customer->name,
+                    $customer->owner_name,
+                    $customer->city,
+                    $customer->formatted_code,
+                    $customer->phone,
+                    $customer->phone_2,
+                    $customer->phone_3,
+                    $customer->phone_4,
+                    $customer->email,
+                    $customer->ntn,
+                    $customer->strn,
+                    $customer->address,
+                ]));
+
+                return [
+                    'value' => (string) $customer->id,
+                    'text' => $customer->search_dropdown_label,
+                    'code' => (string) $customer->formatted_code,
+                    'phone' => (string) $customer->phone,
+                    'owner_name' => (string) $customer->owner_name,
+                    'city' => (string) $customer->city,
+                    'search' => $search,
+                ];
+            })
+            ->values();
+
+        return response()->json(['results' => $results]);
+    }
+
+    /**
      * Get live customer balance from ledger
      */
     public function getCustomerBalance(Customer $customer)

@@ -37,6 +37,21 @@ class Customer extends Model
         'default_dismissed_at' => 'datetime',
     ];
 
+    /**
+     * Customer codes are no longer entered by hand. Generate a stable,
+     * unique code for every new customer so barcode labels and existing
+     * code-based lookups keep working.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (Customer $customer) {
+            if (empty($customer->code)) {
+                $customer->code = 'B' . str_pad((string) $customer->id, 3, '0', STR_PAD_LEFT);
+                $customer->saveQuietly();
+            }
+        });
+    }
+
     public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');

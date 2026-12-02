@@ -273,7 +273,7 @@
 
             <!-- 3. Voucher & Date -->
             <div class="meta-row">Voucher No: {{ $receipt->voucher_no }}</div>
-            <div class="meta-row">Date: {{ $receipt->payment_date->format('d-m-Y') }}</div>
+            <div class="meta-row">Date: {{ $receipt->payment_date->format('d-m-Y H:i') }}</div>
 
             <!-- Divider -->
             <hr class="line-solid">
@@ -281,6 +281,9 @@
             <!-- 4. Customer Details -->
             <div class="section-header">CUSTOMER DETAILS</div>
             <div class="meta-row">Name: {{ strtoupper($receipt->customer->name) }}</div>
+            @if($receipt->customer->phone)
+                <div class="meta-row">Phone: {{ $receipt->customer->phone }}</div>
+            @endif
             @if($receipt->customer->address || $receipt->customer->city)
                 <div class="meta-row">Address: {{ strtoupper($receipt->customer->address ?: $receipt->customer->city) }}</div>
             @endif
@@ -309,7 +312,7 @@
 
             <!-- 6. Footer -->
             <div class="text-center fw-bold" style="font-size: 10px; margin-top: 2px;">THANK YOU</div>
-            <div class="text-center" style="font-size: 8.5px; font-weight: 600;">Printed: {{ now()->format('d-m-Y H:i') }}</div>
+            <div class="text-center" style="font-size: 8.5px; font-weight: 600;">Printed: {{ \Carbon\Carbon::now('Asia/Karachi')->format('d-m-Y H:i') }}</div>
 
             <hr class="line-dashed">
 

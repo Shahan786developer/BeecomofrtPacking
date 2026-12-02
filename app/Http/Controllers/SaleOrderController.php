@@ -133,8 +133,15 @@ class SaleOrderController extends Controller
         $nextOrderNo = SaleOrder::generateNextOrderNo();
         $customers = Customer::orderBy('name')->get();
 
-        // Registered products from backend product registration
-        $registeredProducts = Product::with(['category', 'dozen'])->orderBy('id', 'desc')->get();
+        // Registered products from backend product registration - filtered to Bee Comfort only
+        $registeredProducts = Product::with(['category', 'dozen'])
+            ->where(function ($q) {
+                $q->where('parent_category', 'Bee Comfort')
+                  ->orWhere('parent_category', 'bee_comfort')
+                  ->orWhereNull('parent_category');
+            })
+            ->orderBy('id', 'desc')
+            ->get();
         $productArticles = [];
         foreach ($registeredProducts as $p) {
             if (!empty($p->product_code)) {
@@ -328,8 +335,15 @@ class SaleOrderController extends Controller
         $order->load(['customer', 'items']);
         $customers = Customer::orderBy('name')->get();
 
-        // Registered products from backend product registration
-        $registeredProducts = Product::with(['category', 'dozen'])->orderBy('id', 'desc')->get();
+        // Registered products from backend product registration - filtered to Bee Comfort only
+        $registeredProducts = Product::with(['category', 'dozen'])
+            ->where(function ($q) {
+                $q->where('parent_category', 'Bee Comfort')
+                  ->orWhere('parent_category', 'bee_comfort')
+                  ->orWhereNull('parent_category');
+            })
+            ->orderBy('id', 'desc')
+            ->get();
         $productArticles = [];
         foreach ($registeredProducts as $p) {
             if (!empty($p->product_code)) {

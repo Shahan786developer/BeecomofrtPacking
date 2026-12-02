@@ -210,21 +210,15 @@
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body d-flex flex-column gap-3 p-4">
-                                                    <!-- Names & Code: Company, Code & Owner -->
+                                                    <!-- Company & Owner -->
                                                     <div class="row g-3">
-                                                        <div class="col-12 col-md-5">
+                                                        <div class="col-12 col-md-7">
                                                             <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                                                 Company / Business Name <span class="text-danger">*</span>
                                                             </label>
                                                             <input type="text" name="name" value="{{ old('name', $c->name) }}" required class="form-control fw-bold">
                                                         </div>
-                                                        <div class="col-12 col-md-3">
-                                                            <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                                                                Customer Code
-                                                            </label>
-                                                            <input type="text" name="code" value="{{ old('code', $c->code) }}" placeholder="e.g. B001" class="form-control font-monospace">
-                                                        </div>
-                                                        <div class="col-12 col-md-4">
+                                                        <div class="col-12 col-md-5">
                                                             <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                                                 Owner Name
                                                             </label>
@@ -405,21 +399,15 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body d-flex flex-column gap-3 p-4">
-                    <!-- Names & Code: Company, Code & Owner -->
+                    <!-- Company & Owner -->
                     <div class="row g-3">
-                        <div class="col-12 col-md-5">
+                        <div class="col-12 col-md-7">
                             <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                 Company / Business Name <span class="text-danger">*</span>
                             </label>
                             <input type="text" name="name" required placeholder="e.g. Royal Garments, Ahsan Textiles" class="form-control fw-bold">
                         </div>
-                        <div class="col-12 col-md-3">
-                            <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
-                                Customer Code
-                            </label>
-                            <input type="text" name="code" placeholder="e.g. B001" class="form-control font-monospace">
-                        </div>
-                        <div class="col-12 col-md-4">
+                        <div class="col-12 col-md-5">
                             <label class="form-label small fw-bold text-secondary text-uppercase mb-1">
                                 Owner Name
                             </label>
