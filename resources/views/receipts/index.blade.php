@@ -15,13 +15,19 @@
             <h1 class="h4 fw-bold text-dark mb-0">Cash Receipt Vouchers (CRV)</h1>
             <p class="text-secondary small mb-0">Record payments received from customers and update outstanding credit ledger balances.</p>
         </div>
-        @if(Auth::user()->hasPermission('receipts', 'create'))
-        <div>
+        <div class="d-flex flex-wrap gap-2">
+            @if(Auth::user()->hasPermission('receipts', 'print'))
+            <a href="{{ route('receipts.print-list', request()->query()) }}" target="_blank" id="crvPrintTableBtn"
+               data-print-base="{{ route('receipts.print-list') }}" class="btn btn-outline-dark fw-bold shadow-sm">
+                <i class="bi bi-printer me-1"></i> Print Table
+            </a>
+            @endif
+            @if(Auth::user()->hasPermission('receipts', 'create'))
             <a href="{{ route('receipts.create') }}" class="btn btn-primary fw-bold shadow-sm">
                 <i class="bi bi-cash-stack me-1"></i> Receive Cash (New CRV)
             </a>
+            @endif
         </div>
-        @endif
     </div>
 
     <!-- SUMMARY METRICS CARDS -->
@@ -284,6 +290,19 @@
                         </tr>
                         @endforelse
                     </tbody>
+                    <tfoot class="table-light border-top border-2">
+                        <tr>
+                            <th colspan="4" class="ps-3 py-3 text-end text-uppercase fs-7 text-secondary">
+                                Total ({{ $receipts->total() }} {{ \Illuminate\Support\Str::plural('voucher', $receipts->total()) }})
+                            </th>
+                            <td class="py-3 text-end">
+                                <span class="fw-black text-success font-monospace fs-5">
+                                    Rs. {{ number_format($totalCollected, 2) }}
+                                </span>
+                            </td>
+                            <td colspan="2" class="pe-3"></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
@@ -297,3 +316,17 @@
 
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    // Keep the printable list in sync with live/AJAX search and filters.
+    document.addEventListener('DOMContentLoaded', function () {
+        const printBtn = document.getElementById('crvPrintTableBtn');
+        if (!printBtn) return;
+
+        printBtn.addEventListener('click', function () {
+            this.href = this.dataset.printBase + window.location.search;
+        });
+    });
+</script>
+@endpush

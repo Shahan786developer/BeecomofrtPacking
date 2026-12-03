@@ -162,6 +162,22 @@
                                 </div>
                                 <div class="form-text small text-secondary">Modifying this value logs an adjustment movement in the stock ledger.</div>
                             </div>
+
+                            @if($product->parent_category === 'Bee Comfort')
+                            <!-- Default Article on Sale Orders -->
+                            <div class="col-12">
+                                <div class="form-check form-switch p-3 bg-primary-subtle bg-opacity-10 border border-primary-subtle rounded-3">
+                                    <input type="checkbox" name="is_default_sale_order" value="1" id="is_default_sale_order"
+                                        class="form-check-input" {{ old('is_default_sale_order', $product->is_default_sale_order) ? 'checked' : '' }}>
+                                    <label for="is_default_sale_order" class="form-check-label fw-bold text-dark">
+                                        <i class="bi bi-star-fill text-warning me-1"></i> Default article on Sale Orders
+                                    </label>
+                                    <div class="form-text small text-secondary">
+                                        When ticked, this Bee Comfort article is pre-selected on every new Sale Order form. You can still change it there.
+                                    </div>
+                                </div>
+                            </div>
+                            @endif
                         </div>
                     </div>
 

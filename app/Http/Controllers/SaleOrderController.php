@@ -179,10 +179,18 @@ class SaleOrderController extends Controller
             ];
         })->values()->toArray();
 
+        // Bee Comfort article marked on product registration as default for sale orders.
+        $defaultSaleOrderProduct = $registeredProducts->firstWhere('is_default_sale_order', true);
+        $defaultSaleOrderArticle = $defaultSaleOrderProduct ? trim((string) $defaultSaleOrderProduct->title) : null;
+        if ($defaultSaleOrderArticle !== '' && !in_array($defaultSaleOrderArticle, $availableArticles, true)) {
+            $defaultSaleOrderArticle = null;
+        }
+
         return view('orders.create', compact(
             'nextOrderNo',
             'customers',
             'availableArticles',
+            'defaultSaleOrderArticle',
             'availableColors',
             'colorPalette',
             'colorPaletteJson',

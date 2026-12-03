@@ -108,6 +108,7 @@ class ProductController extends Controller
                 'actual_price' => 'required|numeric|min:0',
                 'pricing_rule_id' => 'required|exists:pricing_rules,id',
                 'selling_price' => 'nullable|numeric|min:0',
+                'is_default_sale_order' => 'nullable|boolean',
             ];
 
             $messages = [
@@ -134,6 +135,7 @@ class ProductController extends Controller
                 'actual_price' => 'nullable|numeric|min:0',
                 'pricing_rule_id' => 'nullable|exists:pricing_rules,id',
                 'selling_price' => 'nullable|numeric|min:0',
+                'is_default_sale_order' => 'nullable|boolean',
             ];
 
             if (!$request->filled('category_id') && !$request->filled('product_title')) {
@@ -151,7 +153,14 @@ class ProductController extends Controller
 
         $validated = $request->validate($rules, $messages);
 
-        $product = DB::transaction(function () use ($validated, $request, $isChina) {
+        $defaultSaleOrder = !$isChina && $request->boolean('is_default_sale_order');
+
+        $product = DB::transaction(function () use ($validated, $request, $isChina, $defaultSaleOrder) {
+            // Only one Bee Comfort article can be the default on new sale orders.
+            if ($defaultSaleOrder) {
+                Product::query()->update(['is_default_sale_order' => false]);
+            }
+
             // SKU handling: Allocate unique 7-digit SKU or use custom entered SKU
             if (!empty($validated['sku_code'])) {
                 $customSku = trim($validated['sku_code']);
@@ -214,6 +223,7 @@ class ProductController extends Controller
                 'selling_price' => $sellingPrice,
                 'stock_quantity' => $initialQty,
                 'zero_stock_date' => $zeroDate,
+                'is_default_sale_order' => $defaultSaleOrder,
             ]);
 
             // Record initial stock movement
@@ -276,6 +286,7 @@ class ProductController extends Controller
                 'actual_price' => 'required|numeric|min:0',
                 'pricing_rule_id' => 'required|exists:pricing_rules,id',
                 'selling_price' => 'nullable|numeric|min:0',
+                'is_default_sale_order' => 'nullable|boolean',
             ];
 
             $messages = [
@@ -301,6 +312,7 @@ class ProductController extends Controller
                 'actual_price' => 'nullable|numeric|min:0',
                 'pricing_rule_id' => 'nullable|exists:pricing_rules,id',
                 'selling_price' => 'nullable|numeric|min:0',
+                'is_default_sale_order' => 'nullable|boolean',
             ];
 
             if (!$request->filled('category_id') && !$request->filled('product_title')) {
@@ -316,7 +328,14 @@ class ProductController extends Controller
 
         $validated = $request->validate($rules, $messages);
 
-        DB::transaction(function () use ($validated, $request, $product, $isChina) {
+        $defaultSaleOrder = !$isChina && $request->boolean('is_default_sale_order');
+
+        DB::transaction(function () use ($validated, $request, $product, $isChina, $defaultSaleOrder) {
+            if ($defaultSaleOrder) {
+                Product::query()->where('id', '!=', $product->id)
+                    ->update(['is_default_sale_order' => false]);
+            }
+
             $actualPrice = null;
             $pricingRuleId = null;
             $sellingPrice = null;
@@ -387,6 +406,7 @@ class ProductController extends Controller
                 'selling_price' => $sellingPrice,
                 'stock_quantity' => $newStock,
                 'zero_stock_date' => $zeroDate,
+                'is_default_sale_order' => $defaultSaleOrder,
             ]);
 
             // If stock quantity was changed, log an adjustment movement
@@ -406,6 +426,25 @@ class ProductController extends Controller
 
         return redirect()->route('products.index')
             ->with('success', "Product '{$product->title}' updated successfully.");
+    }
+
+    /**
+     * Mark a Bee Comfort product as the default article on new sale orders.
+     */
+    public function setDefaultSaleOrder(Product $product)
+    {
+        if ($product->parent_category !== 'Bee Comfort') {
+            return back()->with('error', 'Only Bee Comfort products can be selected as the default sale-order article.');
+        }
+
+        DB::transaction(function () use ($product) {
+            Product::query()->where('id', '!=', $product->id)
+                ->update(['is_default_sale_order' => false]);
+
+            $product->update(['is_default_sale_order' => true]);
+        });
+
+        return back()->with('success', "Product '{$product->title}' will now be selected by default on new sale orders.");
     }
 
     public function movements(Product $product)

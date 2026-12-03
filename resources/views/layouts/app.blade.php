@@ -724,36 +724,27 @@
             searchInputs.forEach(searchInput => {
                 const form = searchInput.closest('form');
 
-                // Prevent full GET submit; execute AJAX immediately
+                // Let the browser submit the whole form so date, user and
+                // customer filters are applied together with the search text.
                 if (form) {
-                    form.addEventListener('submit', function (e) {
-                        e.preventDefault();
+                    form.addEventListener('submit', function () {
                         clearTimeout(debounceTimer);
-                        triggerSearch(searchInput.value.trim());
                     });
                 }
 
-                // Listen to keystrokes for instant live search
+                // Listen to keystrokes for instant live search. Every filter
+                // field in the form is sent too, so results always match what
+                // is currently visible in the filter bar.
                 searchInput.addEventListener('input', function () {
                     clearTimeout(debounceTimer);
                     const q = this.value;
                     debounceTimer = setTimeout(() => {
-                        triggerSearch(q.trim());
+                        triggerSearch(q.trim(), form);
                     }, 220);
                 });
 
-                // Clear button support
-                if (form) {
-                    const clearBtn = form.querySelector('a[title="Clear Search"], a[href*="index"], .btn-clear-search');
-                    if (clearBtn) {
-                        clearBtn.addEventListener('click', function (e) {
-                            e.preventDefault();
-                            searchInput.value = '';
-                            searchInput.focus();
-                            triggerSearch('');
-                        });
-                    }
-                }
+                // Clear buttons keep their normal link behaviour so every
+                // filter (search, dates, user, customer) is reset together.
             });
 
             // Delegate pagination clicks inside #table-container
@@ -765,8 +756,33 @@
                 }
             });
 
-            function triggerSearch(query) {
+            function triggerSearch(query, form) {
                 const url = new URL(window.location.href);
+
+                if (form) {
+                    const data = new FormData(form);
+
+                    data.forEach(function (value, key) {
+                        if (value === null) return;
+                        const normalized = typeof value === 'string' ? value.trim() : value;
+                        if (normalized === '') {
+                            url.searchParams.delete(key);
+                        } else {
+                            url.searchParams.set(key, normalized);
+                        }
+                    });
+
+                    // A manually selected date range takes precedence over
+                    // the "All Dates" shortcut.
+                    const hasDate = ['start_date', 'end_date', 'from_date', 'to_date']
+                        .some(function (key) {
+                            return (data.get(key) || '').toString().trim() !== '';
+                        });
+                    if (hasDate) {
+                        url.searchParams.delete('all_dates');
+                    }
+                }
+
                 if (query) {
                     url.searchParams.set('search', query);
                 } else {

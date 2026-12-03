@@ -299,7 +299,7 @@
                     <select name="articles[0][article_name]" class="form-select article-select searchable-select" placeholder="Select an article" required>
                         <option value="">Select an article</option>
                         @foreach($availableArticles as $art)
-                            <option value="{{ $art }}" {{ old('articles.0.article_name') == $art ? 'selected' : '' }}>
+                            <option value="{{ $art }}" {{ old('articles.0.article_name', $defaultSaleOrderArticle ?? '') == $art ? 'selected' : '' }}>
                                 {{ $art }}
                             </option>
                         @endforeach
@@ -488,6 +488,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const colorPalette = @json($colorPaletteJson ?? []);
     const cupOptions = @json($cupOptions);
     const availableArticles = @json($availableArticles);
+    const defaultSaleOrderArticle = @json($defaultSaleOrderArticle ?? null);
 
     // Dynamic Color Palette Builder
     function renderColorPaletteHtml() {
@@ -825,7 +826,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             let articleOptionsHtml = '<option value="">Select an article</option>';
             availableArticles.forEach(art => {
-                articleOptionsHtml += `<option value="${art}">${art}</option>`;
+                const isDefault = defaultSaleOrderArticle && art === defaultSaleOrderArticle;
+                articleOptionsHtml += `<option value="${art}" ${isDefault ? 'selected' : ''}>${art}</option>`;
             });
 
             let colorOptionsHtml = '<option value="">-- Select --</option>';

@@ -26,6 +26,7 @@ class Product extends Model
         'selling_price',
         'stock_quantity',
         'zero_stock_date',
+        'is_default_sale_order',
     ];
 
     protected $casts = [
@@ -33,6 +34,7 @@ class Product extends Model
         'selling_price' => 'float',
         'stock_quantity' => 'integer',
         'zero_stock_date' => 'datetime',
+        'is_default_sale_order' => 'boolean',
     ];
 
     protected $appends = [

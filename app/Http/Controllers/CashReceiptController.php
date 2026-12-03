@@ -14,6 +14,59 @@ class CashReceiptController extends Controller
 {
     public function index(Request $request)
     {
+        [$query, $totalQuery, $metricsQuery, $fromDate, $toDate, $todayStr, $yesterdayStr] = $this->buildFilteredQuery($request);
+        $isSuperAdmin = Auth::user()->isSuperAdmin();
+
+        // Today's dedicated single-day metrics
+        $todayCollected = (float) (clone $metricsQuery)->whereDate('payment_date', $todayStr)->sum('amount');
+        $todayVouchers = (int) (clone $metricsQuery)->whereDate('payment_date', $todayStr)->count();
+
+        $receipts = $query->orderByDesc('id')->paginate(15)->withQueryString();
+        $totalCollected = (float) $totalQuery->sum('amount');
+        $customers = Customer::orderBy('name')->get();
+        $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
+
+        return view('receipts.index', compact(
+            'receipts',
+            'totalCollected',
+            'todayCollected',
+            'todayVouchers',
+            'customers',
+            'users',
+            'fromDate',
+            'toDate',
+            'todayStr',
+            'yesterdayStr'
+        ));
+    }
+
+    /**
+     * Printable list of every CRV matching the current filters (not paginated).
+     */
+    public function printList(Request $request)
+    {
+        [$query, $totalQuery, , $fromDate, $toDate] = $this->buildFilteredQuery($request);
+
+        $receipts = $query->orderByDesc('id')->get();
+        $totalCollected = (float) $totalQuery->sum('amount');
+        $company = CompanyProfile::getActive();
+
+        return view('receipts.print-list', compact(
+            'receipts',
+            'totalCollected',
+            'company',
+            'fromDate',
+            'toDate'
+        ));
+    }
+
+    /**
+     * Build the shared CRV query used by both the index and the printable list.
+     *
+     * @return array{0: \Illuminate\Database\Eloquent\Builder, 1: \Illuminate\Database\Eloquent\Builder, 2: \Illuminate\Database\Eloquent\Builder, 3: ?string, 4: ?string, 5: string, 6: string}
+     */
+    private function buildFilteredQuery(Request $request): array
+    {
         $currentUser = Auth::user();
         $isSuperAdmin = $currentUser->isSuperAdmin();
 
@@ -24,12 +77,9 @@ class CashReceiptController extends Controller
         if (!$isSuperAdmin) {
             $query->where('user_id', $currentUser->id);
             $totalQuery->where('user_id', $currentUser->id);
-        } else {
-            // Super Admin user filter
-            if ($request->filled('user_id') && $request->user_id !== 'all') {
-                $query->where('user_id', $request->user_id);
-                $totalQuery->where('user_id', $request->user_id);
-            }
+        } elseif ($request->filled('user_id') && $request->user_id !== 'all') {
+            $query->where('user_id', $request->user_id);
+            $totalQuery->where('user_id', $request->user_id);
         }
 
         $todayStr = Carbon::today()->toDateString();
@@ -54,9 +104,8 @@ class CashReceiptController extends Controller
             $totalQuery->where('customer_id', $customerId);
         }
 
-        // Today's dedicated single-day metrics
-        $todayCollected = (float) (clone $totalQuery)->whereDate('payment_date', $todayStr)->sum('amount');
-        $todayVouchers = (int) (clone $totalQuery)->whereDate('payment_date', $todayStr)->count();
+        // Snapshot before date filtering so the "today" metrics stay independent.
+        $metricsQuery = clone $totalQuery;
 
         // Custom date filters (if explicitly provided or via quick_date)
         if ($request->input('quick_date') === 'today') {
@@ -80,23 +129,7 @@ class CashReceiptController extends Controller
             $totalQuery->whereDate('payment_date', '<=', $toDate);
         }
 
-        $receipts = $query->orderByDesc('id')->paginate(15)->withQueryString();
-        $totalCollected = (float) $totalQuery->sum('amount');
-        $customers = Customer::orderBy('name')->get();
-        $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
-
-        return view('receipts.index', compact(
-            'receipts',
-            'totalCollected',
-            'todayCollected',
-            'todayVouchers',
-            'customers',
-            'users',
-            'fromDate',
-            'toDate',
-            'todayStr',
-            'yesterdayStr'
-        ));
+        return [$query, $totalQuery, $metricsQuery, $fromDate, $toDate, $todayStr, $yesterdayStr];
     }
 
     public function create(Request $request)

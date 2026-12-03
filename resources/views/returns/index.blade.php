@@ -36,7 +36,7 @@
             <div class="row g-2 align-items-center">
                 <!-- Search Functionality Above -->
                 <div class="col-12 col-md-9 col-lg-10">
-                    <form method="GET" action="{{ route('returns.index') }}" class="d-flex flex-wrap flex-md-nowrap gap-2">
+                    <form method="GET" action="{{ route('returns.index') }}" class="d-flex flex-wrap gap-2">
                         @if(request('return_type'))
                             <input type="hidden" name="return_type" value="{{ request('return_type') }}">
                         @endif
@@ -72,10 +72,20 @@
                         </select>
                         @endif
 
+                        <div class="input-group" style="width: auto;">
+                            <span class="input-group-text bg-light text-secondary small py-1 px-2 border-end-0">From</span>
+                            <input type="date" name="from_date" value="{{ $fromDate ?? '' }}" class="form-control border-start-0" style="max-width: 150px;" title="Return Date From">
+                        </div>
+
+                        <div class="input-group" style="width: auto;">
+                            <span class="input-group-text bg-light text-secondary small py-1 px-2 border-end-0">To</span>
+                            <input type="date" name="to_date" value="{{ $toDate ?? '' }}" class="form-control border-start-0" style="max-width: 150px;" title="Return Date To">
+                        </div>
+
                         <button type="submit" class="btn btn-primary fw-bold px-3">
                             Search
                         </button>
-                        @if(request()->anyFilled(['search', 'customer_id', 'user_id']))
+                        @if(request()->anyFilled(['search', 'customer_id', 'user_id', 'from_date', 'to_date']))
                             <a href="{{ route('returns.index', request('return_type') ? ['return_type' => request('return_type')] : []) }}" class="btn btn-outline-secondary btn-clear-search" title="Clear Search">
                                 <i class="bi bi-x-lg"></i>
                             </a>

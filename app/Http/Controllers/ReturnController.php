@@ -57,11 +57,14 @@ class ReturnController extends Controller
             });
         }
 
-        if ($fromDate = $request->input('from_date')) {
+        $fromDate = $request->input('from_date');
+        $toDate = $request->input('to_date');
+
+        if ($fromDate) {
             $query->whereDate('return_date', '>=', $fromDate);
         }
 
-        if ($toDate = $request->input('to_date')) {
+        if ($toDate) {
             $query->whereDate('return_date', '<=', $toDate);
         }
 
@@ -78,7 +81,17 @@ class ReturnController extends Controller
         $users = $isSuperAdmin ? User::orderBy('name')->get() : collect();
         $customers = Customer::orderBy('name')->get();
 
-        return view('returns.index', compact('returns', 'returnType', 'beeComfortCount', 'chinaCount', 'allCount', 'users', 'customers'));
+        return view('returns.index', compact(
+            'returns',
+            'returnType',
+            'beeComfortCount',
+            'chinaCount',
+            'allCount',
+            'users',
+            'customers',
+            'fromDate',
+            'toDate'
+        ));
     }
 
     public function create(Request $request)

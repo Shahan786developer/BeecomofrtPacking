@@ -65,6 +65,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/{product}', [ProductController::class, 'show'])->middleware('permission:products,read')->name('show');
         Route::get('/{product}/edit', [ProductController::class, 'edit'])->middleware('permission:products,update')->name('edit');
         Route::put('/{product}', [ProductController::class, 'update'])->middleware('permission:products,update')->name('update');
+        Route::post('/{product}/default-sale-order', [ProductController::class, 'setDefaultSaleOrder'])->middleware('permission:products,update')->name('default-sale-order');
         Route::delete('/{product}', [ProductController::class, 'destroy'])->middleware('permission:products,delete')->name('destroy');
     });
 
@@ -142,6 +143,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [CashReceiptController::class, 'index'])->middleware('permission:receipts,read')->name('index');
         Route::get('/create', [CashReceiptController::class, 'create'])->middleware('permission:receipts,create')->name('create');
         Route::post('/', [CashReceiptController::class, 'store'])->middleware('permission:receipts,create')->name('store');
+        Route::get('/print-list', [CashReceiptController::class, 'printList'])->middleware('permission:receipts,print')->name('print-list');
         Route::get('/{receipt}/print', [CashReceiptController::class, 'print'])->middleware('permission:receipts,print')->name('print');
         Route::get('/{receipt}', [CashReceiptController::class, 'show'])->middleware('permission:receipts,read')->name('show');
         Route::get('/{receipt}/edit', [CashReceiptController::class, 'edit'])->middleware('permission:receipts,update')->name('edit');

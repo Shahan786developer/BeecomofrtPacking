@@ -122,6 +122,11 @@
                                 @else
                                     <span class="badge bg-primary-subtle text-primary border border-primary-subtle py-0.5 px-1.5" style="font-size: 0.7rem;">Bee Comfort</span>
                                 @endif
+                                @if($product->is_default_sale_order)
+                                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle py-0.5 px-1.5" style="font-size: 0.7rem;" title="Pre-selected on new Sale Orders">
+                                        <i class="bi bi-star-fill me-1"></i> Default on Sale Order
+                                    </span>
+                                @endif
                             </div>
                             <span class="text-secondary small">
                                 Code: <strong class="text-dark">{{ $product->product_code }}</strong> &bull; {{ $product->dozen?->label ?? '—' }}
@@ -189,6 +194,14 @@
                                 <a href="{{ route('products.edit', $product) }}" class="btn btn-sm btn-outline-primary" title="Edit Product / Stock">
                                     <i class="bi bi-pencil"></i>
                                 </a>
+                                @if($product->parent_category === 'Bee Comfort' && !$product->is_default_sale_order)
+                                <form method="POST" action="{{ route('products.default-sale-order', $product) }}" class="d-inline">
+                                    @csrf
+                                    <button type="submit" class="btn btn-sm btn-outline-warning" title="Set as default article on Sale Orders">
+                                        <i class="bi bi-star"></i>
+                                    </button>
+                                </form>
+                                @endif
                                 @endif
                                 @if(Auth::user()->hasPermission('barcode', 'print'))
                                 <a href="{{ route('barcode.index', ['product_id' => $product->id]) }}" class="btn btn-sm btn-outline-dark" title="Print Barcode Labels">
